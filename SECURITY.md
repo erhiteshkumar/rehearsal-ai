@@ -13,6 +13,6 @@ Use the repository’s Security tab to report a vulnerability privately if avail
 
 ## Runtime boundaries
 
-The scripted preview uses in-memory state. It does not request microphone access, store recordings or call Sarvam. The health endpoint reports process availability only. The optional CLI check sends one synthetic sentence and prints timing or a sanitised error.
+The scripted preview uses in-memory state. It does not request microphone access, store recordings or call Sarvam. The health endpoint reports process availability only. The optional CLI checks send synthetic inputs to Sarvam. The four-call check sends generated audio back to Saaras. Both commands keep outputs in memory and print only check summaries, timing or sanitised errors.
 
 Before adding live voice routes, obtain recording consent, disclose AI audio, validate upload size, duration and media type, and enforce per-session and per-client limits. Define retention and deletion rules before persisting any session data. Confirm beta publication permissions before sharing clips or model details.

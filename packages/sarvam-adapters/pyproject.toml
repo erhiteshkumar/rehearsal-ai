@@ -7,3 +7,6 @@ dependencies = ['httpx>=0.28,<1']
 [build-system]
 requires = ["hatchling>=1.26,<2"]
 build-backend = "hatchling.build"
+
+[tool.hatch.build]
+exclude = ["/src/sarvam_adapters/private"]

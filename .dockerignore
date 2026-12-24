@@ -20,3 +20,7 @@
 **/__pycache__
 **/.DS_Store
 **/.env*
+
+# Keep local provider settings out of every image.
+**/private
+**/private/**

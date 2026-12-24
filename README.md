@@ -4,7 +4,21 @@
 
 ![Copyright](https://img.shields.io/badge/Copyright-All%20Rights%20Reserved-blue)
 
-**Project status — Day 1 scaffold.** Run a three-step scripted text preview locally, check server health and optionally verify Sarvam credentials from the command line. Live voice, AI coaching, the VoiceLab runner, hosted demo and video are planned for the [Sarvam AI Year-End Hackathon](https://www.sarvam.ai/year-end-hackathon).
+**Day 1** · [![CI](https://github.com/erhiteshkumar/rehearsal-ai/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/erhiteshkumar/rehearsal-ai/actions/workflows/ci.yml)
+
+The browser runs a three-step scripted text preview. The Python adapters have passed live checks with five Sarvam products using synthetic data. Connecting those adapters to a microphone session, live coaching and VoiceLab is still planned for the [Sarvam AI Year-End Hackathon](https://www.sarvam.ai/year-end-hackathon).
+
+## Verified integrations
+
+| Product | Live check on 25 December 2026 |
+| --- | --- |
+| Mayura / Sarvam Translate (`mayura:v1`) | Translated an English delayed-order complaint into Hindi. |
+| Bulbul Flash (`bulbul:v4-flash`) | Synthesised a Hindi order complaint as WAV audio. |
+| Saaras (`saaras:v4`) | Transcribed the synthetic clip in code-mixed mode. The amount appeared as digits in one run and Hindi words in another. |
+| Sarvam Prism (`sarvam-prism`) | Returned a probability for whether a sample agent reply acknowledged the delay. |
+| Sarvam 105B (`sarvam-105b`) | Generated a complete Hindi customer reply preserving the synthetic order ID `RH-2048`. |
+
+These checks demonstrate API access and response handling. Accuracy, latency distributions and costs still need benchmarking. The [live check script](scripts/smoke_test.py) keeps speech and transcripts in memory and uses a fixed agent reply for Prism and 105B. CI uses offline fixtures and requires no Sarvam credentials.
 
 ## The problem
 
@@ -14,7 +28,7 @@ Practising that exchange takes a partner who can react to the agent’s words. A
 
 ## Hackathon track and scope
 
-**Target track — Beta Testers (Early Access).** First verify which model, speakers, expressive controls and publication permissions are available. Bulbul Flash is the planned baseline and fallback. A Flash versus Pro comparison depends on confirmed Pro access. The app will identify the active model and flag fallback runs in the results.
+**Target track — Beta Testers (Early Access).** First verify which model, speakers, expressive controls and publication permissions are available. Bulbul Flash is the verified baseline and planned fallback. Public comparisons depend on permission to publish the relevant outputs. The app will identify the active model and flag fallback runs in the results.
 
 **Fallback — Resolution 04 (Learn a New Skill).** If beta access is delayed or restricted by the morning of 26 December IST, focus the submission on conversation practice with Flash and transcript-based coaching. Submit under one track and report only models actually tested.
 
@@ -81,6 +95,9 @@ Alternatively, run `docker compose up --build`. Open [localhost:3000](http://loc
 | `npm run build` followed by `npm start` | Build the web app and start both services. |
 | `npm run test:e2e` | Exercise the built app in a browser. Run `npx playwright install chromium` and `npm run build` first. |
 | `npm run smoke:sarvam` | Make one optional billable translation request. Set `SARVAM_API_KEY` in `.env.local` first. |
+| `npm run smoke:sarvam -- --turn` | Make four optional billable requests using Bulbul Flash, Saaras, Prism and 105B. |
+
+Both commands read `SARVAM_API_KEY` from the shell or the root `.env.local`. Copy `.env.example` to `.env.local` if needed. An amount warning indicates an unexpected transcript format or value and requires review. The check recognises the sample amount in digits and a specific Hindi word form.
 
 ## Project structure
 
