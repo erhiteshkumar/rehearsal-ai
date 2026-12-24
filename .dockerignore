@@ -1,0 +1,22 @@
+# Allow only the files the images need. Do not re-include a bare directory
+# (such as !apps/), because that also re-includes everything inside it.
+**
+!package.json
+!package-lock.json
+!pyproject.toml
+!uv.lock
+!apps/web/package.json
+!apps/web/tsconfig.json
+!apps/web/*.mjs
+!apps/web/src/**
+!apps/api/pyproject.toml
+!apps/api/app/**/*.py
+!packages/**/pyproject.toml
+!packages/**/*.py
+!scenarios/**/*.json
+**/node_modules
+**/.next
+**/.venv
+**/__pycache__
+**/.DS_Store
+**/.env*

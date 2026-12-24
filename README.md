@@ -4,7 +4,7 @@
 
 ![Copyright](https://img.shields.io/badge/Copyright-All%20Rights%20Reserved-blue)
 
-**Project status — planning.** This repository currently contains the project plan. The app, benchmark runner, live demo and three-minute video are pending. The features and measurements below are targets for the [Sarvam AI Year-End Hackathon](https://www.sarvam.ai/year-end-hackathon).
+**Project status — Day 1 scaffold.** Run a three-step scripted text preview locally, check server health and optionally verify Sarvam credentials from the command line. Live voice, AI coaching, the VoiceLab runner, hosted demo and video are planned for the [Sarvam AI Year-End Hackathon](https://www.sarvam.ai/year-end-hackathon).
 
 ## The problem
 
@@ -58,50 +58,43 @@ The browser will play the reply and show time spent at each stage. The benchmark
 
 ## VoiceLab evaluation plan
 
-### Test set and controls
-
-- Target **40–60 clips per model** across two languages, two speakers and three delivery intents, including eight repeat generations to check stability.
-- Pair ordinary prompts with stress cases covering mid-sentence mood changes, code-switching, acronyms, sarcasm, pauses, sighs and laughter. Include names, dates, rupee amounts and order IDs.
-- Keep text and settings identical where supported. Record the model, speaker, language, intent and repeat number for each attempt. Flag unmatched speakers because voice preference can affect the comparison.
-- Log failed generations, timeouts and fallbacks separately. Report counts against all attempts and identify which successful clips contributed to each metric.
-
-### Measurements and limits
-
-| Measure | Method |
-| --- | --- |
-| Word and character error rates (WER/CER) | Transcribe every successful clip with Saaras. Divide substitutions, deletions and insertions combined by the reference word or character count. Document text normalisation and flag changes to amounts, dates and IDs separately. |
-| Blind preference | Randomise playback order, hide model names and match loudness. Ask listeners about realism and fit to the intended emotion. Report vote counts alongside preferences. |
-| Stability | Review repeated clips for speaker drift, pacing changes, clipped endings and inconsistent pronunciation. |
-| Latency and cost | Report median and 95th-percentile time to first audio and completion, error and timeout counts, and credits per 1,000 input characters. |
-
-Round-trip WER and CER reflect errors from both synthesis and speech recognition. Code-switching, transliteration and numeral formatting can also change the transcript. Listen to flagged clips before attributing a failure to the voice model. Use listener feedback to evaluate emotional delivery.
-
-### Beta feedback report
-
-**Pending benchmark runs.** The public report will include permitted model identifiers, test settings, reproducible prompts, aggregate results, WER/CER differences and a failure catalogue ranked by severity. Each case will describe the expected outcome, observed behaviour, reproduction steps and repeat frequency.
-
-Share restricted request IDs and supporting evidence only through the authorised feedback channel. Publish audio only when the applicable terms permit it.
+[Two synthetic prompts](benchmarks/datasets/adversarial/delayed-order.json) seed the planned benchmark.
 
 ## Getting started
 
-The repository can be cloned for review.
+Use Node.js 22.18 or newer, npm, Python 3.12 and uv. No credentials are required for the preview.
 
 ```bash
 git clone https://github.com/erhiteshkumar/rehearsal-ai.git
 cd rehearsal-ai
+npm ci
+uv sync --locked --all-packages
+npm run dev
 ```
 
-There is no runnable application, dependency manifest or `.env.example` yet. No API key is needed to review this plan. Verified runtime requirements, environment setup, launch commands and benchmark instructions will be added with the implementation.
+Alternatively, run `docker compose up --build`. Open [localhost:3000](http://localhost:3000), select **Use sample reply** twice and restart. The [health endpoint](http://localhost:3000/api/health) checks FastAPI through Next.js. The [interactive API docs](http://localhost:3000/api/docs) include the shared scenario.
 
-## Build sprint roadmap
+| Command | Purpose |
+| --- | --- |
+| `npm test` | Run offline adapter, contract and FastAPI tests. |
+| `npm run typecheck` | Check TypeScript. |
+| `npm run build` followed by `npm start` | Build the web app and start both services. |
+| `npm run test:e2e` | Exercise the built app in a browser. Run `npx playwright install chromium` and `npm run build` first. |
+| `npm run smoke:sarvam` | Make one optional billable translation request. Set `SARVAM_API_KEY` in `.env.local` first. |
 
-All dates are in December 2026 and all times are IST. Check off each day after verifying its deliverables.
+## Project structure
 
-- [ ] **25 Dec** — Push the first public commit, verify a real Sarvam API call, check beta permissions and record credit usage.
-- [ ] **26 Dec** — Confirm the track, complete one voice turn and Judge Quick-Test, record a 30-second clip and publish the first social post.
-- [ ] **27 Dec** — Implement transcript coaching, the adversarial prompt suite and the Saaras round-trip benchmark.
-- [ ] **28 Dec** — Cache permitted clips, deploy the live demo with replay, test blind voting where available and publish the second social post.
-- [ ] **29 Dec** — Verify setup from a fresh clone, add the live URL and three-minute video, submit feedback, target the final leaderboard update by 18:00 and complete the separate Discord submission by 21:00.
+| Path | Responsibility |
+| --- | --- |
+| [apps/web](apps/web) | Next.js, React and Tailwind interface with same-origin API forwarding |
+| [apps/api](apps/api) | FastAPI health and scenario routes |
+| [packages](packages) | Shared Python contracts, scenario loader, Sarvam adapters and planned engine packages |
+| [scenarios](scenarios) | Scripted conversations and JSON Schema |
+| [benchmarks](benchmarks) | VoiceLab datasets and future runners, metrics and reports |
+| [tests](tests) | Unit, integration and browser checks |
+| [scripts](scripts) | Optional Sarvam smoke check |
+
+See the [contribution guidance](CONTRIBUTING.md) and [security policy](SECURITY.md).
 
 ## Team and contributors
 

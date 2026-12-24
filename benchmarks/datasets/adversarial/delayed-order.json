@@ -1,0 +1,16 @@
+[
+  {
+    "id": "delayed-order-01",
+    "language": "hi-IN",
+    "intent": "frustrated",
+    "text": "मेरा ₹1,499 का ऑर्डर कल आना था। अब तक क्यों नहीं आया?",
+    "expectedEntities": ["₹1,499"]
+  },
+  {
+    "id": "delayed-order-02",
+    "language": "hi-IN",
+    "intent": "neutral",
+    "text": "मेरा order ID RH-2048 है। क्या आप delivery का status बता सकते हैं?",
+    "expectedEntities": ["RH-2048"]
+  }
+]

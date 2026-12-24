@@ -1,0 +1,9 @@
+[project]
+name = "sarvam-adapters"
+version = "0.1.0"
+requires-python = ">=3.12"
+dependencies = ['httpx>=0.28,<1']
+
+[build-system]
+requires = ["hatchling>=1.26,<2"]
+build-backend = "hatchling.build"

@@ -1,0 +1,78 @@
+{
+  "$defs": {
+    "Turn": {
+      "additionalProperties": false,
+      "properties": {
+        "mood": {
+          "minLength": 1,
+          "title": "Mood",
+          "type": "string"
+        },
+        "message": {
+          "minLength": 1,
+          "title": "Message",
+          "type": "string"
+        },
+        "hint": {
+          "minLength": 1,
+          "title": "Hint",
+          "type": "string"
+        },
+        "reply": {
+          "anyOf": [
+            {
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Reply"
+        }
+      },
+      "required": [
+        "mood",
+        "message",
+        "hint",
+        "reply"
+      ],
+      "title": "Turn",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "id": {
+      "minLength": 1,
+      "title": "Id",
+      "type": "string"
+    },
+    "title": {
+      "minLength": 1,
+      "title": "Title",
+      "type": "string"
+    },
+    "language": {
+      "minLength": 1,
+      "title": "Language",
+      "type": "string"
+    },
+    "turns": {
+      "items": {
+        "$ref": "#/$defs/Turn"
+      },
+      "minItems": 1,
+      "title": "Turns",
+      "type": "array"
+    }
+  },
+  "required": [
+    "id",
+    "title",
+    "language",
+    "turns"
+  ],
+  "title": "Scenario",
+  "type": "object"
+}

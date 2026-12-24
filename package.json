@@ -1,0 +1,28 @@
+{
+  "name": "rehearsal-ai",
+  "version": "0.1.0",
+  "private": true,
+  "license": "UNLICENSED",
+  "engines": {
+    "node": ">=22.18.0"
+  },
+  "workspaces": [
+    "apps/web"
+  ],
+  "scripts": {
+    "dev": "concurrently -k -n api,web \"npm run dev:api\" \"npm run dev:web\"",
+    "dev:api": "uv run --frozen --all-packages uvicorn app.main:app --app-dir apps/api --host 127.0.0.1 --port 8000 --reload --reload-dir apps/api --reload-dir packages",
+    "dev:web": "npm run dev --workspace apps/web",
+    "build": "npm run build --workspace apps/web",
+    "start": "concurrently -k -n api,web \"npm run start:api\" \"npm run start --workspace apps/web\"",
+    "start:api": "uv run --frozen --all-packages uvicorn app.main:app --app-dir apps/api --host 127.0.0.1 --port 8000",
+    "typecheck": "npm run typecheck --workspace apps/web",
+    "test": "uv run --frozen --all-packages pytest -q",
+    "smoke:sarvam": "uv run --frozen --all-packages python scripts/smoke_test.py",
+    "test:e2e": "playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.1",
+    "concurrently": "^9.2.1"
+  }
+}

@@ -1,0 +1,23 @@
+[project]
+name = "rehearsal-api"
+version = "0.1.0"
+requires-python = ">=3.12"
+dependencies = [
+    "fastapi>=0.115,<1",
+    "uvicorn>=0.34,<1",
+    "python-dotenv>=1,<2",
+    "voice-engine",
+    "emotion-engine",
+    "scenario-engine",
+    "evaluation-engine",
+    "sarvam-adapters",
+    "contracts",
+]
+
+[tool.uv.sources]
+voice-engine = { workspace = true }
+emotion-engine = { workspace = true }
+scenario-engine = { workspace = true }
+evaluation-engine = { workspace = true }
+sarvam-adapters = { workspace = true }
+contracts = { workspace = true }

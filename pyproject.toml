@@ -1,0 +1,9 @@
+[tool.uv.workspace]
+members = ["apps/api", "packages/*"]
+
+[dependency-groups]
+dev = ["pytest>=8,<10", "jsonschema>=4.23,<5"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["apps/api"]

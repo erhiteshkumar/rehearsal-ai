@@ -1,0 +1,53 @@
+# Dependencies and local builds
+node_modules/
+.next/
+out/
+dist/
+coverage/
+*.tsbuildinfo
+next-env.d.ts
+.vercel/
+*.log
+.DS_Store
+
+# Credentials and local configuration
+.env*
+!.env.example
+*.pem
+*.key
+*.p12
+
+# Private material and generated session data
+private/
+recordings/
+transcripts/
+voicelab/cache/
+voicelab/results/
+*.sqlite*
+*.db
+*.wav
+*.mp3
+*.webm
+*.m4a
+*.ogg
+
+# Python and benchmark artifacts
+.venv/
+.uv-cache/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.coverage*
+*.egg-info/
+benchmarks/cache/
+benchmarks/results/
+*.flac
+
+playwright-report/
+test-results/
+# Added by code-review-graph
+.code-review-graph/
+
+# Local documentation
+/docs/

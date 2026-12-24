@@ -1,0 +1,25 @@
+{
+  "id": "delayed-order",
+  "title": "The delayed order",
+  "language": "hi-IN",
+  "turns": [
+    {
+      "mood": "Frustrated",
+      "message": "Mera ₹1,499 ka order abhi tak nahi aaya. Kal delivery honi thi!",
+      "hint": "Acknowledge the missed delivery and ask for the order ID.",
+      "reply": "Sorry, aapko wait karna pada. Kya aap order ID share kar sakte hain?"
+    },
+    {
+      "mood": "Neutral",
+      "message": "Order ID RH-2048 hai. Ab mujhe kya karna hoga?",
+      "hint": "Confirm the ID and offer a specific follow-up without promising delivery.",
+      "reply": "RH-2048 mil gaya. Main courier se check karke aaj 5 baje tak aapko update dunga."
+    },
+    {
+      "mood": "Relieved",
+      "message": "Theek hai, thank you. Main 5 baje tak update ka wait karunga.",
+      "hint": "The agent confirmed the order and set a follow-up time without promising a delivery date.",
+      "reply": null
+    }
+  ]
+}
