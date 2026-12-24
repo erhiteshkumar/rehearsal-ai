@@ -1,16 +1,92 @@
 {
   "$defs": {
+    "Fact": {
+      "additionalProperties": false,
+      "description": "A detail that dialogue, speech and coaching must all preserve.",
+      "properties": {
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "label": {
+          "minLength": 1,
+          "title": "Label",
+          "type": "string"
+        },
+        "value": {
+          "minLength": 1,
+          "title": "Value",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "label",
+        "value"
+      ],
+      "title": "Fact",
+      "type": "object"
+    },
+    "Persona": {
+      "additionalProperties": false,
+      "description": "The character the learner talks to.",
+      "properties": {
+        "name": {
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        },
+        "role": {
+          "minLength": 1,
+          "title": "Role",
+          "type": "string"
+        },
+        "background": {
+          "minLength": 1,
+          "title": "Background",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "role",
+        "background"
+      ],
+      "title": "Persona",
+      "type": "object"
+    },
     "Turn": {
       "additionalProperties": false,
       "properties": {
         "mood": {
-          "minLength": 1,
+          "enum": [
+            "Frustrated",
+            "Neutral",
+            "Relieved"
+          ],
           "title": "Mood",
           "type": "string"
         },
+        "fact_ids": {
+          "description": "Facts required verbatim or as equivalent amounts in both customer lines.",
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "title": "Fact Ids",
+          "type": "array"
+        },
         "message": {
+          "description": "Customer line as displayed.",
           "minLength": 1,
           "title": "Message",
+          "type": "string"
+        },
+        "speech": {
+          "description": "The same line for synthesis, each language in its own script.",
+          "minLength": 1,
+          "title": "Speech",
           "type": "string"
         },
         "hint": {
@@ -33,7 +109,9 @@
       },
       "required": [
         "mood",
+        "fact_ids",
         "message",
+        "speech",
         "hint",
         "reply"
       ],
@@ -58,6 +136,27 @@
       "title": "Language",
       "type": "string"
     },
+    "persona": {
+      "$ref": "#/$defs/Persona"
+    },
+    "facts": {
+      "items": {
+        "$ref": "#/$defs/Fact"
+      },
+      "minItems": 1,
+      "title": "Facts",
+      "type": "array"
+    },
+    "agent_limits": {
+      "description": "What the learner, as the agent, may and may not offer.",
+      "items": {
+        "minLength": 1,
+        "type": "string"
+      },
+      "minItems": 1,
+      "title": "Agent Limits",
+      "type": "array"
+    },
     "turns": {
       "items": {
         "$ref": "#/$defs/Turn"
@@ -71,6 +170,9 @@
     "id",
     "title",
     "language",
+    "persona",
+    "facts",
+    "agent_limits",
     "turns"
   ],
   "title": "Scenario",

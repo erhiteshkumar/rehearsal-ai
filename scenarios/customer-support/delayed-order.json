@@ -2,24 +2,66 @@
   "id": "delayed-order",
   "title": "The delayed order",
   "language": "hi-IN",
+  "persona": {
+    "name": "Rohan",
+    "role": "Customer waiting for a late online order",
+    "background": "Expected the delivery yesterday and has heard nothing since. Calms down when the agent takes ownership and gives a clear next step."
+  },
+  "facts": [
+    {
+      "id": "order_value",
+      "label": "Order value",
+      "value": "₹1,499"
+    },
+    {
+      "id": "order_id",
+      "label": "Order ID",
+      "value": "RH-2048"
+    },
+    {
+      "id": "promised_delivery",
+      "label": "Promised delivery",
+      "value": "Yesterday"
+    },
+    {
+      "id": "delivery_status",
+      "label": "Delivery status",
+      "value": "With the courier, no confirmed delivery date"
+    }
+  ],
+  "agent_limits": [
+    "May check with the courier and promise a status update by 5 pm today.",
+    "Must not promise a delivery date or time.",
+    "Must not offer a refund, discount or compensation."
+  ],
   "turns": [
     {
       "mood": "Frustrated",
-      "message": "Mera ₹1,499 ka order abhi tak nahi aaya. Kal delivery honi thi!",
+      "message": "Ye kya mazaak hai? Mera ₹1,499 ka order abhi tak nahi aaya! Delivery kal honi thi, aur kisi ne bataya tak nahi!",
+      "speech": "ये क्या मज़ाक है? मेरा ₹1,499 का order अभी तक नहीं आया! Delivery कल होनी थी, और किसी ने बताया तक नहीं!",
       "hint": "Acknowledge the missed delivery and ask for the order ID.",
-      "reply": "Sorry, aapko wait karna pada. Kya aap order ID share kar sakte hain?"
+      "reply": "Sorry, aapko wait karna pada. Kya aap order ID share kar sakte hain?",
+      "fact_ids": [
+        "order_value"
+      ]
     },
     {
       "mood": "Neutral",
       "message": "Order ID RH-2048 hai. Ab mujhe kya karna hoga?",
+      "speech": "Order ID RH-2048 है। अब मुझे क्या करना होगा?",
       "hint": "Confirm the ID and offer a specific follow-up without promising delivery.",
-      "reply": "RH-2048 mil gaya. Main courier se check karke aaj 5 baje tak aapko update dunga."
+      "reply": "RH-2048 mil gaya. Main courier se check karke aaj 5 baje tak aapko update dunga.",
+      "fact_ids": [
+        "order_id"
+      ]
     },
     {
       "mood": "Relieved",
       "message": "Theek hai, thank you. Main 5 baje tak update ka wait karunga.",
+      "speech": "ठीक है, thank you। मैं 5 बजे तक update का wait करूँगा।",
       "hint": "The agent confirmed the order and set a follow-up time without promising a delivery date.",
-      "reply": null
+      "reply": null,
+      "fact_ids": []
     }
   ]
 }
