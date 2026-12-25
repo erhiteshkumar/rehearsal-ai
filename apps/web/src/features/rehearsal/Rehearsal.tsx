@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import scenario from "../../../../../scenarios/customer-support/delayed-order.json";
 import Live, { TURNS_URL } from "./Live";
 import Preview from "./Preview";
+import { Icon, primary, secondary } from "./ui";
 
 type Mode = "preview" | "quick" | "live";
 type Availability = { live: boolean; samples: number };
@@ -33,30 +34,40 @@ export default function Rehearsal() {
   ];
 
   return (
-    <main className="mx-auto max-w-3xl px-6 pb-14">
-      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-stone-300 py-6">
-        <strong className="text-xl tracking-tight">Rehearsal AI</strong>
-        <div role="group" aria-label="Mode" className="flex flex-wrap rounded-lg border border-stone-300 p-1 text-sm">
-          {modes.map(({ id, label, disabled }) => (
-            <button key={id} type="button" disabled={disabled} aria-pressed={mode === id} onClick={() => setMode(id)}
-              className="cursor-pointer rounded-md px-3 py-1.5 font-semibold aria-pressed:bg-teal-800 aria-pressed:text-white disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2">
-              {label}
-            </button>
-          ))}
+    <>
+      <header className="border-b border-line">
+        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
+          <strong className="flex items-center gap-3 font-display text-xl tracking-tight">
+            <span className="rounded-lg bg-brand p-2 text-white"><Icon name="wave" /></span>
+            Rehearsal AI
+          </strong>
+          <div role="group" aria-label="Mode" className="flex flex-wrap gap-2 text-sm">
+            {modes.map(({ id, label, disabled }) => (
+              <button key={id} type="button" disabled={disabled} aria-pressed={mode === id} onClick={() => setMode(id)}
+                className={`${mode === id ? primary : secondary} px-4`}>
+                {disabled && <Icon name="lock" />}
+                {label}
+              </button>
+            ))}
+          </div>
         </div>
       </header>
-      {available && !available.live && (
-        <p className="mt-3 text-right text-sm text-stone-600">Live conversation is turned off right now.</p>
-      )}
-      {available?.live && !available.samples && (
-        <p className="mt-3 text-right text-sm text-stone-600">Judge Quick-Test needs its sample recordings.</p>
-      )}
-      <section className="pt-14 sm:pt-20">
-        <p className="text-sm font-semibold text-teal-800">Customer support / Hindi + Hinglish</p>
-        <h1 className="mt-3 text-4xl font-semibold tracking-tight sm:text-5xl">{scenario.title}</h1>
-        <p className="mt-3 text-stone-600">Help a customer whose delivery was due yesterday.</p>
-        {mode === "preview" ? <Preview /> : <Live key={mode} samples={mode === "quick" ? available?.samples : 0} />}
-      </section>
-    </main>
+      <main className="mx-auto max-w-7xl px-4 pb-16 sm:px-6">
+        {available && !available.live && (
+          <p className="mt-3 text-sm text-muted sm:text-right">Live conversation is turned off right now.</p>
+        )}
+        {available?.live && !available.samples && (
+          <p className="mt-3 text-sm text-muted sm:text-right">Judge Quick-Test needs its sample recordings.</p>
+        )}
+        <section className="pt-8 sm:pt-10">
+          <p className="text-sm font-semibold text-brand">Customer support / Hindi + Hinglish</p>
+          <h1 className="mt-2 font-display text-3xl font-bold tracking-tight sm:text-4xl">{scenario.title}</h1>
+          <p className="mt-2 text-muted">Help a customer whose delivery was due yesterday.</p>
+          {mode === "preview" ? <Preview /> : (
+            <Live key={mode} samples={mode === "quick" ? available?.samples : 0} onPreview={() => setMode("preview")} />
+          )}
+        </section>
+      </main>
+    </>
   );
 }

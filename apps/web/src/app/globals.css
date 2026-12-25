@@ -1,7 +1,38 @@
 @import "tailwindcss";
 
+@theme inline {
+  --font-sans: var(--font-inter), var(--font-devanagari), system-ui, sans-serif;
+  --font-display: var(--font-jakarta), var(--font-devanagari), system-ui, sans-serif;
+}
+
+@theme {
+  --color-canvas: #faf9f5;
+  --color-well: #f4f4f0;
+  --color-line: #bdc9c6;
+  --color-edge: #6e7977; /* Borders of controls. */
+  --color-ink: #162e2b;
+  --color-muted: #57534e;
+  --color-brand: #0f766e;
+  --color-brand-deep: #115e59;
+  --color-stage: #102b28; /* The customer's speech. */
+
+  /* Each status has a text colour and a matching wash. */
+  --color-frustrated: #c2410c;
+  --color-frustrated-wash: #fff1eb;
+  --color-neutral: #b45309;
+  --color-neutral-wash: #fef6e7;
+  --color-relieved: #0f766e;
+  --color-relieved-wash: #ecfdf5;
+  --color-danger: #b91c1c;
+}
+
 body {
-  background: #faf9f5;
-  color: #162e2b;
-  font-family: system-ui, sans-serif;
+  background: var(--color-canvas);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-brand);
+  outline-offset: 3px;
 }

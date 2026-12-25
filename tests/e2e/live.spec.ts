@@ -88,6 +88,7 @@ test("holds a live conversation until the customer is relieved", async ({ page }
   ]);
   await expect(page.getByRole("status")).toHaveText("Rohan · Frustrated");
   await expect(page.getByRole("log")).toContainText(turns[0].speech);
+  await expect(page.locator('[aria-label="Mood path"] [aria-current]')).toHaveText("FrustratedCurrent");
   await expect(page.getByRole("region", { name: "Prism scores" })).toHaveCount(0);
   await expect(page.getByText("Delivery status: With the courier, no confirmed delivery date")).toBeVisible();
 
@@ -165,7 +166,7 @@ test("offers scripted practice after the live budget runs out", async ({ page })
   await reply(page, "Sorry");
   await expect(page.getByRole("main").getByRole("alert")).toContainText("Scripted preview");
   await expect(page.getByRole("button", { name: "Send reply" })).toHaveCount(0);
-  await page.getByRole("button", { name: "Scripted preview" }).click();
+  await page.getByRole("button", { name: "Open Scripted preview" }).click();
   await expect(page.getByRole("button", { name: /Use sample reply/ })).toBeEnabled();
   expect(sent).toHaveLength(1);
 });
@@ -233,6 +234,9 @@ test("a learner can take over from the Quick-Test", async ({ page }) => {
   await page.route("**/samples/*", (route) => route.fulfill({ body: wav(5), contentType: "audio/wav" }));
   const sent = await openLive(page, [{ json: turn() }], "Judge Quick-Test");
   await expect(page.getByText("Playing sample reply 1 of 2")).toBeVisible();
+  const steps = page.getByRole("list", { name: "Steps" }).getByRole("listitem");
+  await expect(steps).toHaveText(["Sample reply 1", "Rohan replies", "Sample reply 2", "Rohan replies"]);
+  await expect(steps.first()).toHaveAttribute("aria-current", "step");
   await page.getByRole("button", { name: "Stop and take over" }).click();
   await reply(page, "Sorry");
   await expect(page.getByRole("status")).toHaveText("Rohan · Neutral");
@@ -253,4 +257,18 @@ test("explains when the Quick-Test has no recordings", async ({ page }) => {
   await expect(page.getByText("Judge Quick-Test needs its sample recordings.")).toBeVisible();
   await expect(page.getByRole("button", { name: "Judge Quick-Test" })).toBeDisabled();
   await expect(page.getByRole("button", { name: "Live conversation" })).toBeEnabled();
+});
+
+test("fits a phone screen with controls big enough to tap", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  const fits = async () => {
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+    for (const box of await page.getByRole("button").all()) expect((await box.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  };
+  await openLive(page, [{ json: turn() }]);
+  await reply(page, "Sorry");
+  await expect(page.getByRole("region", { name: "Prism scores" })).toBeVisible();
+  await fits();
+  await page.getByRole("button", { name: "Scripted preview" }).click();
+  await fits();
 });

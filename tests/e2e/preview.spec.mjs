@@ -5,7 +5,7 @@ test("same-origin health check and scripted conversation", async ({ page, reques
   expect(await health.json()).toEqual({ status: "ok", service: "rehearsal-ai" });
   const scenario = await (await request.get("/api/scenarios/delayed-order")).json();
   await page.goto("/");
-  await expect(page.getByRole("heading")).toHaveText(scenario.title);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(scenario.title);
   for (const turn of scenario.turns) {
     await expect(page.getByText("Customer · " + turn.mood)).toBeVisible();
     await expect(page.locator("blockquote")).toContainText(turn.message);
