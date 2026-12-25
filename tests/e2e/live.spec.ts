@@ -178,7 +178,7 @@ test("ends a conversation early and explains a missing suggestion", async ({ pag
   await fakeReports(page, [{ json: { ...report, improvement: null } }]);
   await reply(page, "Sorry");
   await page.getByRole("button", { name: "End and see report" }).click();
-  await expect(page.getByText("No suggestion passed our safety checks")).toBeVisible();
+  await expect(page.getByText("No suggestion is available this time.")).toBeVisible();
   await expect(page.getByRole("region", { name: "Score" })).toContainText("Neutral");
   expect(ended).toBe(1);
 });

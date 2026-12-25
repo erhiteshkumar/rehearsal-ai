@@ -140,3 +140,10 @@ def test_a_dropped_suggestion_logs_why_without_the_conversation(caplog):
     run(FIRST, SECOND, better="Aapka ₹500 wapas milega.")
     assert "Suggestion dropped: 105B reply changed a case fact." in caplog.text
     assert "₹500" not in caplog.text
+
+
+def test_the_rewrite_uses_the_dialogue_model():
+    # Seen live: the standard 105B model hit its token limit before finishing a rewrite.
+    report, requests = run(FIRST, SECOND)
+    assert next(body for body in requests if "messages" in body)["model"] == "sarvam-105b-conversations"
+    assert report.improvement.text == BETTER

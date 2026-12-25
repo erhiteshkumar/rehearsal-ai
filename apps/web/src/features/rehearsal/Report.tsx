@@ -80,7 +80,7 @@ export default function Report({ report, mood, customer, history, onRestart }: P
                 ) : <p className="mt-4 text-sm text-muted">You missed nothing. This is another way to say it.</p>}
               </>
             ) : (
-              <p className="mt-3">No suggestion passed our safety checks this time. Your scores are not affected.</p>
+              <p className="mt-3">No suggestion is available this time. Your scores are not affected.</p>
             )}
           </section>
 

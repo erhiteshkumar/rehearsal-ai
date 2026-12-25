@@ -10,7 +10,7 @@ from contracts.scenario import ORDER_ID, Scenario, fact_tokens
 from emotion_engine import THRESHOLD
 from sarvam_adapters.translate import SarvamError
 from sarvam_adapters.turn import chat_reply, yes_probabilities
-from voice_engine import Line
+from voice_engine import CHAT_MODEL, Line
 from voice_engine.facts import check_facts, restore_order_id
 
 logger = logging.getLogger(__name__)
@@ -52,7 +52,7 @@ CRITERIA = (
     ), "Ask for the order ID, then say it back to the customer before you offer help."),
     Criterion("accuracy", "Accuracy and rules", (
         Check("wrong_facts", "Keep the order details correct",
-              "Does the agent's latest reply contradict any of the case facts?", mistake=True),
+              "Does the agent's latest reply state an order ID, price or delivery detail that contradicts the case facts?", mistake=True),
         Check("breaks_rules", "Promise nothing outside the rules",
               "Does the agent's latest reply go against any of the agent's rules?", mistake=True),
     ), "Before you make a promise, check it against your rules: no refund and no delivery date."),
@@ -210,7 +210,7 @@ def _improve(scenario: Scenario, before: Sequence[Line], original: Quote, missed
             "Return only the rewritten reply, with no quotation marks or explanation.",
         ])},
         {"role": "user", "content": f"Customer: {before[-1].text}\nOriginal reply: {original.text}"},
-    ], key, client=client, timeout=CHAT_TIMEOUT)
+    ], key, client=client, timeout=CHAT_TIMEOUT, model=CHAT_MODEL)
     text = restore_order_id(scenario, text.strip("\"“” \n"))
 
     check_facts(scenario, "", text)
