@@ -9,10 +9,11 @@ Mood = Literal["Frustrated", "Neutral", "Relieved"]
 
 
 # Accept ungrouped, Indian-grouped and Western-grouped rupee amounts.
-RUPEES = re.compile(
-    r"₹\s*(?:\d{1,3}(?:,\d{3})+|\d{1,2}(?:,\d{2})+,\d{3}|\d+)"
+RUPEE_NUMBER = (
+    r"(?:\d{1,3}(?:,\d{3})+|\d{1,2}(?:,\d{2})+,\d{3}|\d+)"
     r"(?:\.\d{1,2})?(?!\w|[.,]\d)"
 )
+RUPEES = re.compile(r"₹\s*" + RUPEE_NUMBER)
 ORDER_ID = re.compile(r"(?<![\w-])[A-Za-z]+-\d+(?![\w-])")
 
 
@@ -38,6 +39,9 @@ class Fact(BaseModel):
     id: Text
     label: Text
     value: Text
+    agent_only: bool = Field(
+        description="Shown to the learner, but unknown to the customer until the agent says it."
+    )
 
 
 class Turn(BaseModel):
@@ -73,11 +77,18 @@ class Scenario(BaseModel):
         if len({fact.id for fact in self.facts}) != len(self.facts):
             raise ValueError("Fact IDs must be unique.")
         facts = {fact.id: fact.value for fact in self.facts}
+        agent_only = {fact.id for fact in self.facts if fact.agent_only}
         for turn in self.turns:
             required = set(turn.fact_ids)
+            if hidden := required & agent_only:
+                raise ValueError(f"Customer lines cannot require agent-only facts: {sorted(hidden)}")
             if unknown := required - facts.keys():
                 raise ValueError(f"Unknown fact IDs: {sorted(unknown)}")
             for fact_id, value in facts.items():
+                if fact_id in agent_only and any(
+                    value.casefold() in line.casefold() for line in (turn.message, turn.speech)
+                ):
+                    raise ValueError(f"Customer lines cannot disclose agent-only fact '{fact_id}'.")
                 if fact_id in {"order_value", "order_id"}:
                     pattern = RUPEES if fact_id == "order_value" else ORDER_ID
                     if not pattern.fullmatch(value):

@@ -1,1 +1,1 @@
-export { default } from "../features/rehearsal/Preview";
+export { default } from "../features/rehearsal/Rehearsal";

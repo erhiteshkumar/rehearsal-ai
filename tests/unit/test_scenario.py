@@ -91,3 +91,18 @@ def test_rejects_unknown_fact_reference(data):
     data["turns"][0]["fact_ids"] = ["missing"]
     with pytest.raises(ValidationError, match="missing"):
         Scenario.model_validate(data)
+
+
+def test_customer_line_cannot_require_an_agent_only_fact(data):
+    fact_id = data["turns"][0]["fact_ids"][0]
+    next(fact for fact in data["facts"] if fact["id"] == fact_id)["agent_only"] = True
+    with pytest.raises(ValidationError, match="agent-only"):
+        Scenario.model_validate(data)
+
+
+def test_customer_cannot_disclose_hidden_status_in_both_fields(data):
+    status = next(f["value"] for f in data["facts"] if f["agent_only"])
+    for field in ("speech", "message"):
+        data["turns"][0][field] += " " + status
+    with pytest.raises(ValidationError, match="agent-only"):
+        Scenario.model_validate(data)

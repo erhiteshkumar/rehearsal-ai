@@ -5,14 +5,16 @@ import httpx
 from .translate import SarvamError
 
 
-def _post(client: httpx.Client, key: str | None, path: str, **payload) -> dict:
+def _post(
+    client: httpx.Client, key: str | None, path: str, *, timeout: float = 30, **payload
+) -> dict:
     if not key or not key.strip():
         raise SarvamError("Set SARVAM_API_KEY in .env.local first.")
     try:
         response = client.post(
             "https://api.sarvam.ai" + path,
             headers={"api-subscription-key": key.strip()},
-            timeout=30,
+            timeout=timeout,
             follow_redirects=False,
             **payload,
         )
@@ -43,34 +45,46 @@ def transcribe(audio: bytes, key: str | None, *, client: httpx.Client) -> str:
     return transcript.strip()
 
 
-def acknowledgement_probability(reply: str, key: str | None, *, client: httpx.Client) -> float:
-    data = _post(client, key, "/v2/systemone", json={
+def yes_probabilities(
+    state: str,
+    questions: dict[str, str],
+    key: str | None,
+    *,
+    client: httpx.Client,
+    timeout: float = 30,
+) -> dict[str, float]:
+    """Ask Prism yes/no questions about one state. Return the probability of yes for each."""
+    data = _post(client, key, "/v2/systemone", timeout=timeout, json={
         "model": "sarvam-prism",
-        "state": reply,
-        "questions": {"acknowledgement": {
-            "type": "noul",
-            "instructions": "Does the support agent acknowledge the customer's delayed order?",
-        }},
+        "state": state,
+        "questions": {
+            name: {"type": "noul", "instructions": question} for name, question in questions.items()
+        },
     })
-    try:
-        probability = data["answers"]["acknowledgement"]["noul"]
-    except (KeyError, TypeError):
-        probability = None
-    if type(probability) not in (int, float) or not 0 <= probability <= 1:
-        raise SarvamError("Invalid Prism probability.")
-    return float(probability)
+    probabilities = {}
+    for name in questions:
+        try:
+            probability = data["answers"][name]["noul"]
+        except (KeyError, TypeError):
+            probability = None
+        if type(probability) not in (int, float) or not 0 <= probability <= 1:
+            raise SarvamError("Invalid Prism probability.")
+        probabilities[name] = float(probability)
+    return probabilities
 
 
-def customer_reply(agent: str, key: str | None, *, client: httpx.Client) -> str:
-    data = _post(client, key, "/v2/chat/completions", json={
-        "model": "sarvam-105b",
-        "messages": [
-            {"role": "system", "content": (
-                "You are a customer whose order is late. Answer the agent in one short Hindi "
-                "sentence. If asked, give the exact order ID RH-2048. Do not invent details."
-            )},
-            {"role": "user", "content": agent},
-        ],
+def chat_reply(
+    messages: list[dict[str, str]],
+    key: str | None,
+    *,
+    client: httpx.Client,
+    timeout: float = 30,
+    model: str = "sarvam-105b",
+) -> str:
+    """Return one complete Sarvam 105B message."""
+    data = _post(client, key, "/v2/chat/completions", timeout=timeout, json={
+        "model": model,
+        "messages": messages,
         "reasoning_effort": None,
         "max_tokens": 512,
     })
@@ -84,3 +98,18 @@ def customer_reply(agent: str, key: str | None, *, client: httpx.Client) -> str:
     if not isinstance(content, str) or not content.strip():
         raise SarvamError("Missing 105B reply.")
     return content.strip()
+
+
+def acknowledgement_probability(reply: str, key: str | None, *, client: httpx.Client) -> float:
+    question = "Does the support agent acknowledge the customer's delayed order?"
+    return yes_probabilities(reply, {"acknowledgement": question}, key, client=client)["acknowledgement"]
+
+
+def customer_reply(agent: str, key: str | None, *, client: httpx.Client) -> str:
+    return chat_reply([
+        {"role": "system", "content": (
+            "You are a customer whose order is late. Answer the agent in one short Hindi "
+            "sentence. If asked, give the exact order ID RH-2048. Do not invent details."
+        )},
+        {"role": "user", "content": agent},
+    ], key, client=client)

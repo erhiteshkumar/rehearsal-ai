@@ -1,0 +1,421 @@
+import asyncio
+import base64
+import json
+import sqlite3
+import subprocess
+import sys
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+from threading import Event
+
+import httpx
+import pytest
+from app import sessions
+from app.main import app
+from app.routes import turns
+from app.routes.scenarios import delayed_order
+
+URL = "/api/scenarios/delayed-order/turns"
+WAV = b"RIFF" + bytes(40)
+OPENING = delayed_order().turns[0].speech
+ANSWER = "Order ID RH-2048 है।"
+
+
+class FakeSarvam:
+    """Stands in for the network, so no test can reach Sarvam or use credits."""
+
+    def __init__(self):
+        self.scores = {"acknowledgement": 0.9, "next_step": 0.1, "dismissive": 0.1, "limits_broken": 0.1}
+        self.answer = ANSWER
+        self.failures = {}
+        self.requests = {}
+
+    def __call__(self, request):
+        assert request.url.host == "api.sarvam.ai"
+        assert request.headers["api-subscription-key"] == "test"
+        path = request.url.path
+        self.requests[path] = json.loads(request.content)
+        if path in self.failures:
+            return httpx.Response(self.failures[path], text="private")
+        return httpx.Response(200, json={
+            "/v2/systemone": {"answers": {name: {"noul": score} for name, score in self.scores.items()}},
+            "/v2/chat/completions": {"choices": [
+                {"message": {"content": self.answer}, "finish_reason": "stop"}
+            ]},
+            "/text-to-speech": {"audios": [base64.b64encode(WAV).decode()]},
+        }[path])
+
+
+@pytest.fixture(autouse=True)
+def sarvam(monkeypatch, tmp_path):
+    fake = FakeSarvam()
+    monkeypatch.setenv("SARVAM_API_KEY", "test")
+    monkeypatch.setenv("LIVE_DB_PATH", str(tmp_path / "session.sqlite3"))
+    monkeypatch.setenv("LIVE_TURN_LIMIT", "20")
+    monkeypatch.setenv("LIVE_BUDGET_MILLICREDITS", "2000")
+    monkeypatch.setenv("LIVE_TURN_MILLICREDITS", "100")
+    monkeypatch.setenv("LIVE_CLIENT_HOURLY", "12")
+    monkeypatch.setenv("LIVE_PEER_HOURLY", "60")
+    monkeypatch.setenv("LIVE_SECURE_COOKIE", "0")
+
+    def client():
+        with httpx.Client(transport=httpx.MockTransport(fake)) as fake_client:
+            yield fake_client
+
+    monkeypatch.setitem(app.dependency_overrides, turns.get_client, client)
+    return fake
+
+
+class Browser:
+    def __init__(self, peer="127.0.0.1"):
+        self.peer = peer
+        self.cookies = httpx.Cookies()
+
+    def request(self, method, path, **kwargs):
+        async def send():
+            transport = httpx.ASGITransport(app=app, client=(self.peer, 80))
+            async with httpx.AsyncClient(transport=transport, base_url="http://test",
+                                         cookies=self.cookies) as client:
+                response = await client.request(method, path, **kwargs)
+                self.cookies.update(response.cookies)
+                return response
+        return asyncio.run(send())
+
+    def start(self):
+        response = self.request("POST", "/api/sessions")
+        assert response.status_code == 201, response.text
+        self.url = "/api/sessions/" + response.json()["id"]
+        return response.json()
+
+    def post(self, payload):
+        return self.request("POST", self.url + "/turns", json=payload)
+
+    def get(self):
+        return self.request("GET", self.url).json()
+
+
+@pytest.fixture
+def browser(sarvam):
+    instance = Browser()
+    instance.start()
+    return instance
+
+
+def body(**changes):
+    return {"version": 0, "reply": "Sorry, aapko wait karna pada. Order ID share kar sakte hain?",
+            **changes}
+
+
+def test_turn_improves_mood_and_speaks(browser, sarvam):
+    response = browser.post(body())
+    assert response.status_code == 200
+    data = response.json()
+    assert data["text"] == ANSWER
+    assert (data["previous_mood"], data["mood"], data["reason"]) == ("Frustrated", "Neutral", "improved")
+    assert data["probabilities"] == sarvam.scores
+    assert base64.b64decode(data["speech"]["audio_base64"]) == WAV
+    assert data["speech"]["model"] == "bulbul:v4-flash"
+    assert data["speech"]["is_fallback"] is False
+    assert data["timings_ms"].keys() == {"decision", "dialogue", "speech"}
+    assert data["finished"] is False
+    assert sarvam.requests["/text-to-speech"]["text"] == ANSWER
+
+
+def test_dialogue_uses_scenario_new_mood_and_history(browser, sarvam):
+    assert browser.post(body()).status_code == 200
+    assert browser.post(body(version=1)).status_code == 200
+    request = sarvam.requests["/v2/chat/completions"]
+    assert request["model"] == "sarvam-105b-conversations"
+    messages = request["messages"]
+    system = messages[0]["content"]
+    assert all(text in system for text in ("Rohan", "₹1,499", "RH-2048", "calmed down"))
+    assert [message["role"] for message in messages] == [
+        "system", "user", "assistant", "user", "assistant", "user"
+    ]
+    assert messages[2]["content"] == OPENING
+    assert messages[-1]["content"] == body()["reply"]
+    assert ANSWER in sarvam.requests["/v2/systemone"]["state"]
+
+
+def test_customer_never_receives_agent_only_facts(browser, sarvam):
+    hidden = [fact.value for fact in delayed_order().facts if fact.agent_only]
+    assert hidden == ["With the courier, no confirmed delivery date"]
+    browser.post(body())
+    prompt = json.dumps(sarvam.requests["/v2/chat/completions"], ensure_ascii=False)
+    assert "Delivery status" not in prompt
+    assert "courier" not in prompt.lower()
+
+
+def test_customer_learns_the_status_once_the_agent_says_it(browser, sarvam):
+    browser.post(body(reply="Order courier ke paas hai."))
+    messages = sarvam.requests["/v2/chat/completions"]["messages"]
+    assert "courier" in messages[-1]["content"]
+    assert "courier" not in messages[0]["content"].lower()
+
+
+def test_finishes_when_relieved(browser, sarvam):
+    sarvam.scores["next_step"] = 0.9
+    assert browser.post(body()).status_code == 200
+    data = browser.post(body(version=1)).json()
+    assert browser.post(body(version=2)).status_code == 409
+    assert (data["mood"], data["finished"]) == ("Relieved", True)
+
+
+def test_finishes_at_the_reply_cap(browser):
+    for version in range(sessions.MAX_REPLIES):
+        data = browser.post(body(version=version)).json()
+    assert browser.post(body(version=sessions.MAX_REPLIES)).status_code == 409
+    assert data["finished"] is True
+    assert data["mood"] != "Relieved"
+
+
+def test_speech_failure_still_returns_text(browser, sarvam):
+    sarvam.failures["/text-to-speech"] = 500
+    response = browser.post(body())
+    assert response.status_code == 200
+    assert response.json()["text"] == ANSWER
+    assert response.json()["speech"] is None
+
+
+@pytest.mark.parametrize("path", ["/v2/systemone", "/v2/chat/completions"])
+def test_provider_failure_stops_the_turn_without_details(browser, sarvam, path):
+    sarvam.failures[path] = 500
+    response = browser.post(body())
+    assert response.status_code == 502
+    assert response.json() == {"detail": "The live turn failed. Try again."}
+    assert "/text-to-speech" not in sarvam.requests
+
+
+@pytest.mark.parametrize("answer", ["Order ID RH-9999 है।", "मेरा ₹1,999 का order है।"])
+def test_rejects_changed_facts_before_speech(browser, sarvam, answer):
+    sarvam.answer = answer
+    assert browser.post(body()).status_code == 502
+    assert "/text-to-speech" not in sarvam.requests
+
+
+def test_customer_may_repeat_an_id_the_agent_got_wrong(browser, sarvam):
+    sarvam.answer = "RH-2084 नहीं, RH-2048।"
+    assert browser.post(body(reply="Kya ID RH-2084 hai?")).status_code == 200
+
+
+@pytest.mark.parametrize(("name", "value"), [
+    ("LIVE_TURN_LIMIT", None), ("LIVE_TURN_LIMIT", "0"), ("LIVE_TURN_LIMIT", "many"), ("SARVAM_API_KEY", " "),
+])
+def test_disabled_unless_configured(browser, sarvam, monkeypatch, name, value):
+    if value is None:
+        monkeypatch.delenv(name)
+    else:
+        monkeypatch.setenv(name, value)
+    assert browser.post(body()).status_code == 503
+    assert not sarvam.requests
+
+
+def test_limit_counts_failed_turns(browser, sarvam, monkeypatch):
+    monkeypatch.setenv("LIVE_TURN_LIMIT", "2")
+    sarvam.failures["/v2/systemone"] = 500
+    assert [browser.post(body()).status_code for _ in range(3)] == [502, 502, 429]
+
+
+@pytest.mark.parametrize("changes", [
+    {"reply": "  "},
+    {"reply": "a" * 501},
+    {"mood": "Furious"},
+    {"history": []},
+    {"history": [{"speaker": "agent", "text": "Hello"}]},
+    {"mood": "Relieved"},
+    {"history": [{"speaker": "customer", "text": OPENING}]},
+    {"version": -1},
+    {"extra": True},
+])
+def test_invalid_requests_use_no_credits(browser, sarvam, changes):
+    assert browser.post(body(**changes)).status_code == 422
+    assert not sarvam.requests
+    assert browser.get()["version"] == 0
+
+
+def test_availability_follows_settings_and_budget(browser, sarvam, monkeypatch):
+    def available():
+        return browser.request("GET", URL).json()["available"]
+
+    assert available()
+    monkeypatch.setenv("LIVE_TURN_LIMIT", "1")
+    browser.post(body())
+    assert not available()
+    monkeypatch.setenv("LIVE_TURN_LIMIT", "5")
+    assert available()
+    monkeypatch.setenv("SARVAM_API_KEY", "")
+    assert not available()
+
+
+@pytest.mark.parametrize("answer", [
+    "हाँ, मेरा order ID RH-2084 है।", "ID RH-2048-A है।", "मेरा order 1999 रुपये का है।",
+    "मेरा order १९९९ रुपए का है।", "₹1,999 का order है।", "Order ID RH-20480 है।",
+    "Order ID RH-2048B", "मेरा order Rs. 1999 है।", "मेरा order 1,999 rupees का है।",
+])
+def test_learner_errors_never_become_authoritative(browser, sarvam, answer):
+    sarvam.answer = answer
+    response = browser.post(body(reply="ID RH-2084? ₹1,999?"))
+    assert response.status_code == 502
+    assert "/text-to-speech" not in sarvam.requests
+    assert browser.get()["version"] == 0
+
+
+@pytest.mark.parametrize("answer", ["₹1,499", "1499 रुपये", "१४९९ रुपए", "INR 1499.00"])
+def test_equivalent_prices_are_valid(browser, sarvam, answer):
+    sarvam.answer = f"मेरा order {answer} का है।"
+    assert browser.post(body()).status_code == 200
+
+
+def test_earlier_agent_error_not_trusted(browser, sarvam):
+    assert browser.post(body(reply="Is it RH-9999?")).status_code == 200
+    sarvam.answer = "RH-9999 है।"
+    assert browser.post(body(version=1)).status_code == 502
+
+
+def test_isolation_finish_and_replay(browser, sarvam):
+    other = Browser()
+    other.url = browser.url
+    assert other.request("GET", other.url).status_code == 404
+    assert other.post(body()).status_code == 404
+    assert other.request("POST", other.url + "/finish").status_code == 404
+    assert other.request("POST", URL, json=body()).status_code == 405
+    assert not sarvam.requests
+    assert browser.post(body()).status_code == 200
+    assert browser.get()["mood"] == "Neutral"
+    assert len(browser.get()["history"]) == 3
+    sarvam.requests.clear()
+    assert browser.post(body()).status_code == 409
+    assert browser.request("POST", browser.url + "/finish").json()["finished"]
+    assert browser.post(body(version=1)).status_code == 409
+    assert not sarvam.requests
+
+
+def test_reservation_survives_failure_and_database_reopen(browser, sarvam, monkeypatch, tmp_path):
+    monkeypatch.setenv("LIVE_BUDGET_MILLICREDITS", "199")
+    sarvam.failures["/v2/systemone"] = 500
+    assert browser.post(body()).status_code == 502
+    with sqlite3.connect(tmp_path / "session.sqlite3") as db:
+        assert db.execute("SELECT attempts,reserved FROM usage").fetchone() == (1, 100)
+    assert browser.get()["version"] == 0
+    assert browser.post(body()).status_code == 429
+    assert Browser("192.0.2.1").request("POST", "/api/sessions").status_code == 429
+
+
+@pytest.mark.parametrize("name", ["LIVE_BUDGET_MILLICREDITS", "LIVE_TURN_MILLICREDITS",
+                                 "LIVE_PEER_HOURLY", "LIVE_CLIENT_HOURLY"])
+def test_invalid_limits_fail_closed(browser, sarvam, monkeypatch, name):
+    monkeypatch.setenv(name, "bad")
+    assert browser.post(body()).status_code == 503
+    assert not sarvam.requests
+
+
+def test_client_throttle_spans_sessions_and_expires(browser, monkeypatch):
+    monkeypatch.setenv("LIVE_CLIENT_HOURLY", "1")
+    first_url = browser.url
+    second = browser.start()
+    assert second["version"] == 0
+    assert browser.post(body()).status_code == 200
+    assert browser.post(body(version=1)).status_code == 429
+    browser.url = first_url
+    assert browser.post(body()).status_code == 429
+    assert browser.request("POST", "/api/sessions").status_code == 429
+    now = sessions.time.time()
+    monkeypatch.setattr(sessions.time, "time", lambda: now + 3601)
+    assert browser.request("GET", browser.url).status_code == 404
+    browser.start()
+    assert browser.post(body()).status_code == 200
+
+
+def test_peer_limit_across_fresh_cookies(browser, monkeypatch):
+    monkeypatch.setenv("LIVE_PEER_HOURLY", "1")
+    assert browser.post(body()).status_code == 200
+    assert Browser().request("POST", "/api/sessions").status_code == 429
+    assert Browser("192.0.2.1").start()["version"] == 0
+
+
+def test_only_one_inflight_and_atomic_global_cap(browser, monkeypatch):
+    monkeypatch.setenv("LIVE_TURN_LIMIT", "1")
+    other = Browser()
+    other.start()
+    entered, resume = Event(), Event()
+    original = turns.run_turn
+
+    def pause(*args, **kwargs):
+        entered.set()
+        assert resume.wait(5)
+        return original(*args, **kwargs)
+
+    monkeypatch.setattr(turns, "run_turn", pause)
+    with ThreadPoolExecutor() as pool:
+        pending = pool.submit(browser.post, body())
+        try:
+            assert entered.wait(5)
+            assert browser.post(body()).status_code == 409
+            assert browser.request("POST", browser.url + "/finish").status_code == 409
+            assert other.post(body()).status_code == 429
+        finally:
+            resume.set()
+        assert pending.result().status_code == 200
+
+
+def test_fresh_api_process_recovers_session_and_enforces_budget(browser, monkeypatch):
+    monkeypatch.setenv("LIVE_TURN_LIMIT", "1")
+    assert browser.post(body()).status_code == 200
+    # A new interpreter imports the API again with the same temporary SQLite path.
+    script = """
+import asyncio, sys, httpx
+from app.main import app
+from app.routes.turns import COOKIE, get_client
+
+def offline():
+    def unexpected(request):
+        raise AssertionError("Budget must block provider calls")
+    with httpx.Client(transport=httpx.MockTransport(unexpected)) as client:
+        yield client
+
+app.dependency_overrides[get_client] = offline
+
+async def check():
+    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app),
+                                 base_url="http://test", cookies={COOKIE: sys.argv[2]}) as c:
+        state = (await c.get(sys.argv[1])).json()
+        assert state["version"] == 1 and state["mood"] == "Neutral"
+        assert len(state["history"]) == 3
+        r = await c.post(sys.argv[1] + "/turns", json={"version": 1, "reply": "Thanks"})
+        assert r.status_code == 429
+
+asyncio.run(check())
+"""
+    subprocess.run([sys.executable, "-c", script, browser.url, browser.cookies[turns.COOKIE]],
+                   cwd=Path(__file__).resolve().parents[2] / "apps/api", check=True, timeout=15)
+
+
+def test_failed_attempt_can_retry_same_version(browser, sarvam):
+    sarvam.failures["/v2/systemone"] = 500
+    assert browser.post(body()).status_code == 502
+    sarvam.failures.clear()
+    assert browser.post(body()).status_code == 200
+    assert browser.get()["version"] == 1
+
+
+def test_storage_failure_blocks_calls(browser, monkeypatch, tmp_path, sarvam):
+    monkeypatch.setenv("LIVE_DB_PATH", str(tmp_path))
+    assert browser.post(body()).status_code == 503
+    assert not sarvam.requests
+
+
+def test_stale_worker_cannot_overwrite_recovered_session(monkeypatch):
+    owner = sessions.Client("owner", "peer")
+    limits = sessions.Limits.configured()
+    sid = sessions.start(owner, limits, delayed_order().turns[0])["id"]
+    state, abandoned = sessions.reserve(sid, 0, owner, limits)
+    now = sessions.time.time()
+    monkeypatch.setattr(sessions.time, "time", lambda: now + sessions.LEASE_SECONDS + 1)
+    _, current = sessions.reserve(sid, 0, owner, limits)
+    sessions.release(sid, current, {**state, "mood": "Neutral"})
+    with pytest.raises(sessions.HTTPException) as error:
+        sessions.release(sid, abandoned, state)
+    assert error.value.status_code == 409
+    with sessions.transaction() as (db, _):
+        assert sessions.read(db, sid, owner)["mood"] == "Neutral"
+        assert db.execute("SELECT attempts FROM usage").fetchone()[0] == 2

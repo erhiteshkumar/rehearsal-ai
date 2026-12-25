@@ -11,22 +11,26 @@
     {
       "id": "order_value",
       "label": "Order value",
-      "value": "₹1,499"
+      "value": "₹1,499",
+      "agent_only": false
     },
     {
       "id": "order_id",
       "label": "Order ID",
-      "value": "RH-2048"
+      "value": "RH-2048",
+      "agent_only": false
     },
     {
       "id": "promised_delivery",
       "label": "Promised delivery",
-      "value": "Yesterday"
+      "value": "Yesterday",
+      "agent_only": false
     },
     {
       "id": "delivery_status",
       "label": "Delivery status",
-      "value": "With the courier, no confirmed delivery date"
+      "value": "With the courier, no confirmed delivery date",
+      "agent_only": true
     }
   ],
   "agent_limits": [

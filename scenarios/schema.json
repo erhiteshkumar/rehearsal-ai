@@ -18,12 +18,18 @@
           "minLength": 1,
           "title": "Value",
           "type": "string"
+        },
+        "agent_only": {
+          "description": "Shown to the learner, but unknown to the customer until the agent says it.",
+          "title": "Agent Only",
+          "type": "boolean"
         }
       },
       "required": [
         "id",
         "label",
-        "value"
+        "value",
+        "agent_only"
       ],
       "title": "Fact",
       "type": "object"

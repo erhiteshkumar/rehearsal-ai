@@ -101,6 +101,12 @@ requires-dist = [{ name = "pydantic", specifier = ">=2.10,<3" }]
 name = "emotion-engine"
 version = "0.1.0"
 source = { editable = "packages/emotion-engine" }
+dependencies = [
+    { name = "contracts" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "contracts", editable = "packages/contracts" }]
 
 [[package]]
 name = "evaluation-engine"
@@ -619,3 +625,15 @@ wheels = [
 name = "voice-engine"
 version = "0.1.0"
 source = { editable = "packages/voice-engine" }
+dependencies = [
+    { name = "contracts" },
+    { name = "emotion-engine" },
+    { name = "sarvam-adapters" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "contracts", editable = "packages/contracts" },
+    { name = "emotion-engine", editable = "packages/emotion-engine" },
+    { name = "sarvam-adapters", editable = "packages/sarvam-adapters" },
+]

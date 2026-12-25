@@ -3,6 +3,17 @@ services:
     build:
       context: .
       dockerfile: apps/api/Dockerfile
+    environment:
+      SARVAM_API_KEY: ${SARVAM_API_KEY:-}
+      LIVE_TURN_LIMIT: ${LIVE_TURN_LIMIT:-0}
+      LIVE_BUDGET_MILLICREDITS: ${LIVE_BUDGET_MILLICREDITS:-0}
+      LIVE_TURN_MILLICREDITS: ${LIVE_TURN_MILLICREDITS:-0}
+      LIVE_CLIENT_HOURLY: ${LIVE_CLIENT_HOURLY:-12}
+      LIVE_PEER_HOURLY: ${LIVE_PEER_HOURLY:-60}
+      LIVE_SECURE_COOKIE: ${LIVE_SECURE_COOKIE:-0}
+      LIVE_DB_PATH: /srv/private/live.sqlite3
+    volumes:
+      - live-data:/srv/private
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/health', timeout=2)"]
       interval: 5s
@@ -17,3 +28,6 @@ services:
     depends_on:
       api:
         condition: service_healthy
+
+volumes:
+  live-data:
