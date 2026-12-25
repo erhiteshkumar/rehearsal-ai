@@ -11,9 +11,10 @@ from uuid import UUID
 import httpx
 from contracts.scenario import Mood
 from emotion_engine import THRESHOLD
+from evaluation_engine import Report, evaluate
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from fastapi.responses import FileResponse
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, TypeAdapter
 from sarvam_adapters.translate import SarvamError
 from sarvam_adapters.turn import NoSpeechError
 from voice_engine import Line, run_turn
@@ -26,6 +27,7 @@ router = APIRouter()
 logger = logging.getLogger(__name__)
 SPEAKER = "shubh_hi_customer"
 COOKIE = "rehearsal_client"
+REPORT = TypeAdapter(Report)
 
 
 class TurnRequest(BaseModel):
@@ -140,6 +142,24 @@ def get_session(sid: UUID, owner: Owner) -> Session:
 @router.post("/sessions/{sid}/finish")
 def finish_session(sid: UUID, owner: Owner) -> Session:
     return Session(**sessions.finish(str(sid), owner))
+
+
+@router.post("/sessions/{sid}/report")
+def create_report(sid: UUID, owner: Owner, client: Annotated[httpx.Client, Depends(get_client)]) -> Report:
+    """Score a finished conversation. It uses one live attempt, and asking again returns the saved report."""
+    state, saved, lease = sessions.reserve_report(str(sid), owner, enabled_limits())
+    if saved:
+        return REPORT.validate_python(saved)
+    body = None
+    try:
+        report = evaluate(delayed_order(), [Line(**line) for line in state["history"]], api_key(), client=client)
+        body = REPORT.dump_python(report, mode="json")
+        return report
+    except SarvamError as error:
+        logger.warning("Coaching report failed: %s", error)
+        raise HTTPException(502, "The report could not be made. Try again.") from None
+    finally:
+        sessions.release(str(sid), lease, report=body)
 
 
 @router.post("/sessions/{sid}/turns")

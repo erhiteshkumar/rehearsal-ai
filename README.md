@@ -6,7 +6,7 @@
 
 **Day 1** · [![CI](https://github.com/erhiteshkumar/rehearsal-ai/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/erhiteshkumar/rehearsal-ai/actions/workflows/ci.yml)
 
-The browser offers a scripted preview, opt-in live conversations by voice or text with AI voice replies, and a one-click Judge Quick-Test that needs no microphone. The Python adapters have passed live checks with five Sarvam products using synthetic data. One live Quick-Test on 25 December 2026 completed two spoken turns through Saaras, Prism, 105B and Bulbul. A real microphone has not been checked live yet. Live coaching and VoiceLab are still planned for the [Sarvam AI Year-End Hackathon](https://www.sarvam.ai/year-end-hackathon).
+The browser offers a scripted preview, opt-in live conversations by voice or text with AI voice replies, a one-click Judge Quick-Test that needs no microphone, and a coaching report for finished live conversations. The Python adapters have passed live checks with five Sarvam products using synthetic data. One live Quick-Test on 25 December 2026 completed two spoken turns through Saaras, Prism, 105B and Bulbul. A live microphone reply has also been checked. The coaching report has been tested only with simulated responses so far. VoiceLab is still planned for the [Sarvam AI Year-End Hackathon](https://www.sarvam.ai/year-end-hackathon).
 
 ## Verified integrations
 
@@ -45,7 +45,9 @@ The goal is to complete a conversation and review the coaching report in under 6
 
 ### Coaching rubric
 
-Each criterion earns 0–4 points. The report will quote the learner’s words to justify each score.
+Each criterion earns 0–4 points from two yes/no checks worth 2 points each. Prism answers all ten checks for every reply, and 60% or more counts as yes. That cut-off has not been calibrated against human scores yet. The report quotes the replies that earned or lost the points. Order IDs and rupee amounts are also compared exactly.
+
+Sarvam 105B then rewrites one reply. The app shows the rewrite only if it keeps the case facts, passes the rule checks and fixes something the learner missed.
 
 | Criterion | What the reviewer looks for |
 | --- | --- |
@@ -55,7 +57,7 @@ Each criterion earns 0–4 points. The report will quote the learner’s words t
 | Solution quality | Offers a feasible remedy within the scenario’s rules. |
 | Next steps | Confirms who will act and when the customer can expect an update. |
 
-**Score out of 100** = (sum of the five scores / 20) × 100. For example, 16 points gives 80/100. Coaching will assess observable replies only. A transcript alone cannot establish a learner’s psychological state or phoneme-level pronunciation.
+**Score out of 100** = (sum of the five scores / 20) × 100. For example, 16 points gives 80/100. Coaching assesses observable replies only. A transcript alone cannot establish a learner’s psychological state or phoneme-level pronunciation.
 
 ## Planned architecture
 
@@ -113,7 +115,9 @@ Set the server key and all three positive budget settings in the root `.env.loca
 - The rolling hourly defaults are 12 attempts per browser and 60 per API peer, shared across sessions. Session starts are capped at twice each rate. A session allows one outstanding turn and ends at relief or six successful replies. Use the scripted preview when limits are reached.
 - Native workers share `private/live.sqlite3` by default. Compose uses the `live-data` volume. Use a single host with a shared local database file. Separate replicas with independent storage do not share limits. See [retention and cookie settings](SECURITY.md).
 
-Use `POST /api/sessions` to start and `GET /api/sessions/{id}` to resume with the same cookie. Send only `{"version": 0, "reply": "Sorry for the delay."}` to `POST /api/sessions/{id}/turns`, using the latest server version. On HTTP 409, reload the session before submitting again. Send a WAV recording as the body of `POST /api/sessions/{id}/turns/audio?version=0` with `Content-Type: audio/wav`. Use `POST /api/sessions/{id}/finish` to close it early.
+Use `POST /api/sessions` to start and `GET /api/sessions/{id}` to resume with the same cookie. Send only `{"version": 0, "reply": "Sorry for the delay."}` to `POST /api/sessions/{id}/turns`, using the latest server version. On HTTP 409, reload the session before submitting again. Send a WAV recording as the body of `POST /api/sessions/{id}/turns/audio?version=0` with `Content-Type: audio/wav`. Use `POST /api/sessions/{id}/finish` to close it early, then `POST /api/sessions/{id}/report` for the coaching report.
+
+**Coaching report:** each new report counts as one live attempt, although it calls Prism once per reply, then 105B, then Prism again. Allow for that in `LIVE_TURN_MILLICREDITS`. The report is saved with its session, so opening it again makes no Sarvam calls.
 
 ## Project structure
 

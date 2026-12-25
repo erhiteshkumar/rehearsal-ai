@@ -2,8 +2,14 @@
 name = "evaluation-engine"
 version = "0.1.0"
 requires-python = ">=3.12"
-dependencies = []
+dependencies = ["contracts", "emotion-engine", "sarvam-adapters", "voice-engine", "httpx>=0.28,<1"]
 
 [build-system]
 requires = ["hatchling>=1.26,<2"]
 build-backend = "hatchling.build"
+
+[tool.uv.sources]
+contracts = { workspace = true }
+emotion-engine = { workspace = true }
+sarvam-adapters = { workspace = true }
+voice-engine = { workspace = true }

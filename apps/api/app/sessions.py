@@ -62,6 +62,7 @@ INSERT OR IGNORE INTO usage VALUES (1, 0, 0);
 CREATE TABLE IF NOT EXISTS events (
     at REAL NOT NULL, owner TEXT NOT NULL, peer TEXT NOT NULL, kind TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS reports (session TEXT PRIMARY KEY, body TEXT NOT NULL);
 CREATE INDEX IF NOT EXISTS expiry ON events(at);
 """
 
@@ -80,6 +81,7 @@ def transaction():
                 db.execute("DELETE FROM events WHERE at <= ?", (now - HOUR,))
                 db.execute("DELETE FROM sessions WHERE created <= ? AND busy_until <= ?",
                            (now - HOUR, now))
+                db.execute("DELETE FROM reports WHERE session NOT IN (SELECT id FROM sessions)")
             with db:
                 db.execute("BEGIN IMMEDIATE")
                 yield db, time.time()
@@ -125,21 +127,38 @@ def reserve(sid: str, version: int, client: Client, limits: Limits):
         session = read(db, sid, client)
         if session["finished"] or session["version"] != version or version >= MAX_REPLIES:
             raise HTTPException(409, "This session has ended or advanced.")
-        lease = str(uuid4())
-        changed = db.execute(
-            "UPDATE sessions SET lease=?, busy_until=? WHERE id=? AND busy_until<=?",
-            (lease, now + LEASE_SECONDS, sid, now),
-        )
-        if not changed.rowcount:
-            raise HTTPException(409, "A reply is already being processed.")
-        if blocked(db, client, limits):
-            raise HTTPException(429, "Live usage limit reached. Use the scripted preview.")
-        db.execute("UPDATE usage SET attempts=attempts+1, reserved=reserved+?", (limits.reserve,))
-        db.execute("INSERT INTO events VALUES (?,?,?,'turn')", (now, client.owner, client.peer))
-        return session, lease
+        return session, _lease(db, now, sid, client, limits)
 
 
-def release(sid: str, lease: str, completed=None):
+def reserve_report(sid: str, client: Client, limits: Limits):
+    """Return the finished session, its saved report if any, and a lease if a report is needed."""
+    with transaction() as (db, now):
+        session = read(db, sid, client)
+        if not session["finished"] or not session["version"]:
+            raise HTTPException(409, "Finish a conversation with at least one reply first.")
+        saved = db.execute("SELECT body FROM reports WHERE session=?", (sid,)).fetchone()
+        if saved:
+            return session, json.loads(saved["body"]), None
+        return session, None, _lease(db, now, sid, client, limits)
+
+
+def _lease(db, now: float, sid: str, client: Client, limits: Limits) -> str:
+    """Hold the session for one billable attempt and count it against every limit."""
+    lease = str(uuid4())
+    changed = db.execute(
+        "UPDATE sessions SET lease=?, busy_until=? WHERE id=? AND busy_until<=?",
+        (lease, now + LEASE_SECONDS, sid, now),
+    )
+    if not changed.rowcount:
+        raise HTTPException(409, "This session is already being processed.")
+    if blocked(db, client, limits):
+        raise HTTPException(429, "Live usage limit reached. Use the scripted preview.")
+    db.execute("UPDATE usage SET attempts=attempts+1, reserved=reserved+?", (limits.reserve,))
+    db.execute("INSERT INTO events VALUES (?,?,?,'turn')", (now, client.owner, client.peer))
+    return lease
+
+
+def release(sid: str, lease: str, completed=None, report=None):
     """Keep the reservation on failure. A stale worker cannot overwrite a newer turn."""
     with transaction() as (db, _):
         changed = db.execute("UPDATE sessions SET busy_until=0, lease=NULL WHERE id=? AND lease=?",
@@ -150,6 +169,8 @@ def release(sid: str, lease: str, completed=None):
             db.execute("""UPDATE sessions SET history=?, mood=?, version=version+1, finished=?
                           WHERE id=?""", (json.dumps(completed["history"]), completed["mood"],
                                          completed["finished"], sid))
+        if report is not None:
+            db.execute("INSERT OR REPLACE INTO reports VALUES (?,?)", (sid, json.dumps(report)))
 
 
 def finish(sid: str, client: Client):

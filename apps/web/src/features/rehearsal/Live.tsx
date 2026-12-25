@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import scenario from "../../../../../scenarios/customer-support/delayed-order.json";
 import { playbackEnded } from "./playback";
 import { MoodPath } from "./Mood";
+import Report, { type Line, type ReportData } from "./Report";
 import QuickTest, { type Progress } from "./QuickTest";
 import { useRecorder } from "./recorder";
 import Scores from "./Scores";
@@ -16,8 +17,6 @@ const { agent_limits: limits, facts, persona, turns } = scenario;
 const agentFacts = facts.filter((fact) => fact.agent_only);
 const sampleReplies = turns.flatMap((turn) => turn.reply ?? []);
 const MAX_LENGTH = 500;
-
-type Line = { speaker: "customer" | "agent"; text: string };
 
 type Session = {
   id: string;
@@ -74,6 +73,8 @@ export default function Live({ samples = 0, onPreview }: { samples?: number; onP
   const [totalMs, setTotalMs] = useState(0);
   const [reply, setReply] = useState("");
   const [busy, setBusy] = useState(true);
+  const [report, setReport] = useState<ReportData | null>(null);
+  const [scoring, setScoring] = useState(false);
   const [limited, setLimited] = useState(false);
   const [error, setError] = useState("");
   const request = useRef<AbortController | null>(null);
@@ -105,6 +106,7 @@ export default function Live({ samples = 0, onPreview }: { samples?: number; onP
       if (!samples) sessionStorage.setItem(SESSION_KEY, data.id);
       setSession(data);
       setResult(null);
+      setReport(null);
       setReply("");
       return data;
     } catch (cause) {
@@ -159,6 +161,42 @@ export default function Live({ samples = 0, onPreview }: { samples?: number; onP
     quickTest.current?.abort();
     voice.current?.pause();
     setProgress(null);
+  }
+
+  /** Finish the conversation if needed, then score it. The server saves the report, so asking again is free. */
+  async function openReport(current: Session) {
+    const controller = new AbortController();
+    const { signal } = controller;
+    request.current = controller;
+    voice.current?.pause();
+    setBusy(true);
+    setScoring(true);
+    setError("");
+    try {
+      if (!current.finished) {
+        const ended = await fetch(`${SESSIONS}/${current.id}/finish`, { method: "POST", signal });
+        if (!ended.ok) throw new Error("The conversation could not be ended. Try again.");
+        setSession(await ended.json());
+      }
+      const response = await fetch(`${SESSIONS}/${current.id}/report`, { method: "POST", signal });
+      const data = await response.json().catch(() => null);
+      if (response.status === 429 || response.status === 503) return setLimited(true);
+      if (!response.ok || !data) {
+        throw new Error(typeof data?.detail === "string" ? data.detail : "The report could not be made. Try again.");
+      }
+      setReport(data);
+    } catch (cause) {
+      if (!signal.aborted) {
+        setError(cause instanceof TypeError || !(cause instanceof Error)
+          ? "Could not reach the server. Check your connection and try again."
+          : cause.message);
+      }
+    } finally {
+      if (!signal.aborted) {
+        setBusy(false);
+        setScoring(false);
+      }
+    }
   }
 
   function send(event: FormEvent) {
@@ -223,6 +261,10 @@ export default function Live({ samples = 0, onPreview }: { samples?: number; onP
 
   const { mood, finished, history: lines } = session;
   const sample = sampleReplies[session.version];
+
+  if (report) return (
+    <Report report={report} mood={mood} customer={persona.name} history={lines} onRestart={() => begin(null)} />
+  );
 
   return (
     <>
@@ -309,7 +351,14 @@ export default function Live({ samples = 0, onPreview }: { samples?: number; onP
                   <Icon name="check" /><span>{persona.name} is relieved. Well done.</span>
                 </p>
               ) : <p className="font-medium">That was the last reply for this conversation.</p>}
-              <button type="button" disabled={busy} onClick={() => begin(null)} className={`mt-4 ${primary}`}>Start again</button>
+              <div className="mt-4 flex flex-wrap gap-3">
+                {session.version > 0 && !limited && (
+                  <button type="button" disabled={busy} onClick={() => void openReport(session)} className={primary}>
+                    {scoring ? <><Icon name="spinner" />Scoring your replies…</> : "See coaching report"}
+                  </button>
+                )}
+                <button type="button" disabled={busy} onClick={() => begin(null)} className={secondary}>Start again</button>
+              </div>
             </div>
           ) : limited ? null : (
             <div className={`mt-5 ${card}`}>
@@ -348,7 +397,7 @@ export default function Live({ samples = 0, onPreview }: { samples?: number; onP
                   className="mt-2 block w-full rounded-lg border border-edge bg-white p-3 placeholder:text-muted read-only:bg-well read-only:text-muted" />
                 <div className="mt-4 flex flex-wrap gap-3">
                   <button type="submit" disabled={busy || recorder.recording || !reply.trim()} className={primary}>
-                    {busy ? <><Icon name="spinner" />Waiting for {persona.name}…</> : "Send reply"}
+                    {busy && !scoring ? <><Icon name="spinner" />Waiting for {persona.name}…</> : "Send reply"}
                   </button>
                   {sample && (
                     <button type="button" disabled={busy} onClick={() => { setReply(sample); input.current?.focus(); }} className={secondary}>
@@ -357,6 +406,13 @@ export default function Live({ samples = 0, onPreview }: { samples?: number; onP
                   )}
                 </div>
               </form>
+              {session.version > 0 && (
+                <div className="mt-6 border-t border-line pt-4">
+                  <button type="button" disabled={busy || recorder.recording} onClick={() => void openReport(session)} className={secondary}>
+                    {scoring ? <><Icon name="spinner" />Scoring your replies…</> : "End and see report"}
+                  </button>
+                </div>
+              )}
             </div>
           )}
         </div>

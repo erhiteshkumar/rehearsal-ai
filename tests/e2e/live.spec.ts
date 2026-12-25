@@ -115,6 +115,83 @@ test("holds a live conversation until the customer is relieved", async ({ page }
   await expect(page.getByRole("listitem").filter({ hasText: "RH-2048" })).toHaveCount(0);
 });
 
+const report = {
+  score: 90, points: 18, max_points: 20,
+  criteria: [
+    ["acknowledgement", "Acknowledgement", true, "Sorry"], ["clarification", "Clarification", true, "Order ID?"],
+    ["accuracy", "Accuracy and rules", true, null], ["solution", "Solution", true, "Courier check"],
+    ["next_steps", "Next steps", false, "Main dekhunga"],
+  ].map(([id, label, met, text]) => ({
+    id, label, points: met ? 4 : 2,
+    checks: [{ id: `${id}_a`, label: `${label} first check`, met: true }, { id: `${id}_b`, label: `${label} second check`, met }],
+    quotes: text ? [{ reply: 1, text }] : [],
+  })),
+  improvement: { original: { reply: 1, text: "Main dekhunga" }, text: "Main aaj 5 baje tak update dunga.", adds: ["Say when to expect an update"] },
+  drill: "Close by saying who will act.",
+};
+
+/** Answer report requests in order and count them. */
+async function fakeReports(page: Page, replies: Reply[]) {
+  let asked = 0;
+  await page.route(/\/api\/sessions\/\d+\/report$/, async (route) => {
+    const response = replies[asked++];
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    await route.fulfill(response);
+  });
+  return () => asked;
+}
+
+test("shows a coaching report, even after a failed attempt", async ({ page }) => {
+  await openLive(page, [{ json: turn({ mood: "Relieved", finished: true }) }]);
+  const asked = await fakeReports(page, [
+    { status: 502, json: { detail: "The report could not be made. Try again." } }, { json: report }]);
+  await expect(page.getByRole("button", { name: /report/ })).toHaveCount(0);
+  await reply(page, "Main dekhunga");
+  await page.getByRole("button", { name: "See coaching report" }).click();
+  await expect(page.getByRole("button", { name: "Scoring your replies…" })).toBeDisabled();
+  await expect(page.getByRole("main").getByRole("alert")).toContainText("The report could not be made.");
+  await page.getByRole("button", { name: "See coaching report" }).click();
+
+  await expect(page.getByRole("heading", { name: "Your coaching report" })).toBeFocused();
+  await expect(page.getByRole("region", { name: "Score" })).toContainText("18 of 20 points from 1 reply");
+  const results = page.getByRole("region", { name: "How you did" });
+  await expect(results.getByRole("heading", { level: 3 })).toHaveCount(5);
+  await expect(results.getByText("Missed: Next steps second check")).toBeVisible();
+  await expect(results.getByRole("blockquote")).toHaveCount(4);
+  await expect(page.getByRole("region", { name: "One improved reply" })).toContainText("Main aaj 5 baje tak update dunga.");
+  await page.getByText("Full conversation").click();
+  await expect(page.getByText(turns[0].speech)).toBeVisible();
+  expect(asked()).toBe(2);
+
+  await page.getByRole("button", { name: "Start again" }).click();
+  await expect(page.getByRole("status")).toHaveText("Rohan · Frustrated");
+});
+
+test("ends a conversation early and explains a missing suggestion", async ({ page }) => {
+  await openLive(page, [{ json: turn() }]);
+  let ended = 0;
+  await page.route(/\/finish$/, (route) => {
+    ended += 1;
+    return route.fulfill({ json: { id: "1", version: 1, mood: "Neutral", finished: true,
+      history: [{ speaker: "customer", text: "?" }, { speaker: "agent", text: "Sorry" }, { speaker: "customer", text: "OK" }] } });
+  });
+  await fakeReports(page, [{ json: { ...report, improvement: null } }]);
+  await reply(page, "Sorry");
+  await page.getByRole("button", { name: "End and see report" }).click();
+  await expect(page.getByText("No suggestion passed our safety checks")).toBeVisible();
+  await expect(page.getByRole("region", { name: "Score" })).toContainText("Neutral");
+  expect(ended).toBe(1);
+});
+
+test("offers scripted practice when no report can be paid for", async ({ page }) => {
+  await openLive(page, [{ json: turn({ mood: "Relieved", finished: true }) }]);
+  await fakeReports(page, [{ status: 429, json: { detail: "Limit reached" } }]);
+  await reply(page, "Sorry");
+  await page.getByRole("button", { name: "See coaching report" }).click();
+  await expect(page.getByRole("button", { name: "Open Scripted preview" })).toBeVisible();
+  await expect(page.getByRole("button", { name: /report/ })).toHaveCount(0);
+});
+
 test("keeps the learner's text after a failure so they can retry", async ({ page }) => {
   const sent = await openLive(page, [
     { status: 502, json: { detail: "The live turn failed. Try again." } },
@@ -265,9 +342,13 @@ test("fits a phone screen with controls big enough to tap", async ({ page }) => 
     expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
     for (const box of await page.getByRole("button").all()) expect((await box.boundingBox())!.height).toBeGreaterThanOrEqual(44);
   };
-  await openLive(page, [{ json: turn() }]);
+  await openLive(page, [{ json: turn({ finished: true }) }]);
+  await fakeReports(page, [{ json: report }]);
   await reply(page, "Sorry");
   await expect(page.getByRole("region", { name: "Prism scores" })).toBeVisible();
+  await fits();
+  await page.getByRole("button", { name: "See coaching report" }).click();
+  await expect(page.getByRole("region", { name: "How you did" })).toBeVisible();
   await fits();
   await page.getByRole("button", { name: "Scripted preview" }).click();
   await fits();

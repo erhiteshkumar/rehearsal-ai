@@ -112,6 +112,22 @@ requires-dist = [{ name = "contracts", editable = "packages/contracts" }]
 name = "evaluation-engine"
 version = "0.1.0"
 source = { editable = "packages/evaluation-engine" }
+dependencies = [
+    { name = "contracts" },
+    { name = "emotion-engine" },
+    { name = "httpx" },
+    { name = "sarvam-adapters" },
+    { name = "voice-engine" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "contracts", editable = "packages/contracts" },
+    { name = "emotion-engine", editable = "packages/emotion-engine" },
+    { name = "httpx", specifier = ">=0.28,<1" },
+    { name = "sarvam-adapters", editable = "packages/sarvam-adapters" },
+    { name = "voice-engine", editable = "packages/voice-engine" },
+]
 
 [[package]]
 name = "fastapi"
