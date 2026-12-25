@@ -147,3 +147,17 @@ def test_the_rewrite_uses_the_dialogue_model():
     report, requests = run(FIRST, SECOND)
     assert next(body for body in requests if "messages" in body)["model"] == "sarvam-105b-conversations"
     assert report.improvement.text == BETTER
+
+
+@pytest.mark.parametrize(("reply", "expected", "unwanted"), [
+    ("Hum dekh lenge.", "Use only Latin letters", "Write Hindi words in Devanagari"),
+    ("We will look into it.", "Use only Latin letters", "Write Hindi words in Devanagari"),
+    ("हम देख लेंगे। Order ID दीजिए।", "Write Hindi words in Devanagari", "Use only Latin letters"),
+])
+def test_the_rewrite_is_asked_for_in_the_learners_script(reply, expected, unwanted):
+    # Seen live: a Roman Hinglish reply got a suggestion in Devanagari. The customer's own lines are in
+    # Devanagari, so the instruction comes last, right after the reply it describes.
+    _, requests = run(reply)
+    request = next(body for body in requests if "messages" in body)["messages"][-1]["content"]
+    assert expected in request.split(reply)[1]
+    assert unwanted not in request

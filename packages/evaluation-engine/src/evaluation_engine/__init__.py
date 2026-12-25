@@ -193,6 +193,14 @@ def _weakest_reply(missed: Sequence[str], answers: Sequence[Mapping[str, float]]
     return 0 if opening.intersection(missed) else len(answers) - 1
 
 
+def _script_rule(reply: str) -> str:
+    """Match how the learner writes. The customer's lines are in Devanagari, which the model tends to copy."""
+    if any("\u0900" <= char <= "\u097f" for char in reply):
+        return "Write Hindi words in Devanagari and English words in Latin letters, like the original reply."
+    return ("Use only Latin letters, like the original reply. If it is Hinglish, answer in everyday Hinglish "
+            "such as \"aapko update dunga\". If it is English, answer in English.")
+
+
 def _improve(scenario: Scenario, before: Sequence[Line], original: Quote, missed: Sequence[str],
              key: str | None, client: httpx.Client) -> Improvement:
     said = "\n".join(line.text for line in before)
@@ -205,11 +213,11 @@ def _improve(scenario: Scenario, before: Sequence[Line], original: Quote, missed
             "What the agent knows:", *(f"- {fact.label}: {fact.value}" for fact in known),
             "The agent's rules:", *(f"- {limit}" for limit in scenario.agent_limits),
             "Work on these where they fit this moment:", *(f"- {goal}" for goal in goals),
-            "Use the same language and script as the original reply. Write one to three short sentences.",
+            "Write one to three short sentences.",
             "Do not add facts, promises or contact methods that are not listed above.",
             "Return only the rewritten reply, with no quotation marks or explanation.",
         ])},
-        {"role": "user", "content": f"Customer: {before[-1].text}\nOriginal reply: {original.text}"},
+        {"role": "user", "content": f"Customer: {before[-1].text}\nOriginal reply: {original.text}\n\n{_script_rule(original.text)}"},
     ], key, client=client, timeout=CHAT_TIMEOUT, model=CHAT_MODEL)
     text = restore_order_id(scenario, text.strip("\"“” \n"))
 
