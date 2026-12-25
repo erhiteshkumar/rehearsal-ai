@@ -10,15 +10,16 @@ from contracts.scenario import Fact, Mood, Scenario
 from emotion_engine import MoodChange, mood_questions, next_mood
 from sarvam_adapters.speech import FLASH, SpeechClip, SpeechModel, synthesize
 from sarvam_adapters.translate import SarvamError
-from sarvam_adapters.turn import chat_reply, yes_probabilities
+from sarvam_adapters.turn import chat_reply, transcribe, yes_probabilities
 
-from .facts import check_facts
+from .facts import check_facts, restore_order_id
 
 # Together these stay under the web proxy's 30-second limit.
-PRISM_TIMEOUT = 5
-CHAT_TIMEOUT = 12
+LISTEN_TIMEOUT = 7
+PRISM_TIMEOUT = 4
+CHAT_TIMEOUT = 9
 CHAT_MODEL = "sarvam-105b-conversations"  # The 105B variant tuned for real-time dialogue.
-LIVE_FLASH = replace(FLASH, timeout=10)
+LIVE_FLASH = replace(FLASH, timeout=8)
 
 TONES: dict[Mood, str] = {
     "Frustrated": "You are angry and impatient, but never abusive.",
@@ -35,6 +36,7 @@ class Line:
 
 @dataclass(frozen=True)
 class CustomerTurn:
+    reply: str  # What the learner said, transcribed if spoken.
     text: str
     change: MoodChange
     probabilities: dict[str, float]
@@ -46,7 +48,7 @@ class CustomerTurn:
 def run_turn(
     scenario: Scenario,
     history: Sequence[Line],
-    reply: str,
+    reply: str | bytes,
     mood: Mood,
     key: str | None,
     *,
@@ -56,19 +58,25 @@ def run_turn(
 ) -> CustomerTurn:
     """Judge the learner's reply, answer in character and speak the answer.
 
+    A spoken `reply` is WAV audio and is transcribed first.
     `history` starts and ends with a customer line. Failed speech still returns the text.
     """
     timings: dict[str, int] = {}
+    if isinstance(reply, bytes):
+        audio = reply
+        reply = restore_order_id(scenario, _timed(timings, "transcription", lambda: transcribe(
+            audio, key, client=client, timeout=LISTEN_TIMEOUT,
+        )))
     probabilities = _timed(timings, "decision", lambda: yes_probabilities(
         f"Customer: {history[-1].text}\nAgent's latest reply: {reply}",
         mood_questions(scenario), key, client=client, timeout=PRISM_TIMEOUT,
     ))
     change = next_mood(mood, probabilities)
 
-    text = _timed(timings, "dialogue", lambda: chat_reply(
+    text = restore_order_id(scenario, _timed(timings, "dialogue", lambda: chat_reply(
         _messages(scenario, history, reply, change.mood), key,
         client=client, timeout=CHAT_TIMEOUT, model=CHAT_MODEL,
-    ))
+    )))
     check_facts(scenario, reply, text)
 
     clip = speech_error = None
@@ -79,7 +87,7 @@ def run_turn(
         ))
     except SarvamError as error:
         speech_error = str(error)
-    return CustomerTurn(text, change, probabilities, clip, speech_error, timings)
+    return CustomerTurn(reply, text, change, probabilities, clip, speech_error, timings)
 
 
 def _timed[T](timings: dict[str, int], stage: str, call: Callable[[], T]) -> T:

@@ -6,7 +6,7 @@
 
 **Day 1** · [![CI](https://github.com/erhiteshkumar/rehearsal-ai/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/erhiteshkumar/rehearsal-ai/actions/workflows/ci.yml)
 
-The browser offers a scripted preview and opt-in live text conversations with AI voice replies. The Python adapters have passed live checks with five Sarvam products using synthetic data. Connecting those adapters to a microphone session, live coaching and VoiceLab is still planned for the [Sarvam AI Year-End Hackathon](https://www.sarvam.ai/year-end-hackathon).
+The browser offers a scripted preview, opt-in live conversations by voice or text with AI voice replies, and a one-click Judge Quick-Test that needs no microphone. The Python adapters have passed live checks with five Sarvam products using synthetic data. One live Quick-Test on 25 December 2026 completed two spoken turns through Saaras, Prism, 105B and Bulbul. A real microphone has not been checked live yet. Live coaching and VoiceLab are still planned for the [Sarvam AI Year-End Hackathon](https://www.sarvam.ai/year-end-hackathon).
 
 ## Verified integrations
 
@@ -94,21 +94,26 @@ Alternatively, run `docker compose up --build`. Open [localhost:3000](http://loc
 | `npm run typecheck` | Check TypeScript. |
 | `npm run build` followed by `npm start` | Build the web app and start both services. |
 | `npm run test:e2e` | Exercise the built app in a browser. Run `npx playwright install chromium` and `npm run build` first. |
+| `npm run samples:quick-test` | Record the two Quick-Test replies with Bulbul Flash. Makes up to two billable requests. |
 | `npm run smoke:sarvam` | Make one optional billable translation request. Set `SARVAM_API_KEY` in `.env.local` first. |
 | `npm run smoke:sarvam -- --turn` | Make four optional billable requests using Bulbul Flash, Saaras, Prism and 105B. |
 
 Both commands read `SARVAM_API_KEY` from the shell or the root `.env.local`. Copy `.env.example` to `.env.local` if needed. An amount warning indicates an unexpected transcript format or value and requires review. The check recognises the sample amount in digits and a specific Hindi word form.
 
-### Optional live text conversations
+### Optional live conversations
 
-Set the server key and all three positive budget settings in the root `.env.local` using [.env.example](.env.example). Restart the API or use `docker compose --env-file .env.local up --build`. The scripted preview stays free. Live conversations use synthetic practice data only. Entering live mode opens a server session. Sending a reply calls Prism, 105B and Bulbul.
+Set the server key and all three positive budget settings in the root `.env.local` using [.env.example](.env.example). Restart the API or use `docker compose --env-file .env.local up --build`. The scripted preview stays free. Live conversations use synthetic practice data only. Entering live mode opens a server session. Sending a reply calls Prism, 105B and Bulbul. A spoken reply calls Saaras first.
+
+**Speaking:** tick the consent box, then record for up to 28 seconds. The browser converts the recording to 16 kHz mono WAV. The API checks its format, size, length and sound level before reserving any budget. Browsers allow microphone access only on HTTPS or localhost.
+
+**Judge Quick-Test:** one click opens a new session and sends two recorded agent replies through the same route. It needs live mode and both clips in `scenarios/customer-support/samples/`, named `delayed-order-1.wav` and `delayed-order-2.wav`. Create them with `npm run samples:quick-test` or record your own as 16-bit mono WAV. The page labels these clips as AI-generated, so change that label in `Live.tsx` if you use a human recording. Git and the Docker images exclude them, so a deployment needs them added separately once they are approved for publication.
 
 - `LIVE_TURN_LIMIT` caps total attempts. `LIVE_BUDGET_MILLICREDITS` caps cumulative local reservations and `LIVE_TURN_MILLICREDITS` reserves a fixed amount per attempt. 1,000 millicredits equal one credit. Set the reserve conservatively for the combined provider calls. It is an estimate, independent of the provider balance. CLI smoke checks are separate.
 - Reservations are atomic and include failed attempts. Neither restarts nor new sessions reset the counters. Raise both total limits deliberately to add capacity. Do not delete the database to restart the app.
 - The rolling hourly defaults are 12 attempts per browser and 60 per API peer, shared across sessions. Session starts are capped at twice each rate. A session allows one outstanding turn and ends at relief or six successful replies. Use the scripted preview when limits are reached.
 - Native workers share `private/live.sqlite3` by default. Compose uses the `live-data` volume. Use a single host with a shared local database file. Separate replicas with independent storage do not share limits. See [retention and cookie settings](SECURITY.md).
 
-Use `POST /api/sessions` to start and `GET /api/sessions/{id}` to resume with the same cookie. Send only `{"version": 0, "reply": "Sorry for the delay."}` to `POST /api/sessions/{id}/turns`, using the latest server version. On HTTP 409, reload the session before submitting again. Use `POST /api/sessions/{id}/finish` to close it early.
+Use `POST /api/sessions` to start and `GET /api/sessions/{id}` to resume with the same cookie. Send only `{"version": 0, "reply": "Sorry for the delay."}` to `POST /api/sessions/{id}/turns`, using the latest server version. On HTTP 409, reload the session before submitting again. Send a WAV recording as the body of `POST /api/sessions/{id}/turns/audio?version=0` with `Content-Type: audio/wav`. Use `POST /api/sessions/{id}/finish` to close it early.
 
 ## Project structure
 

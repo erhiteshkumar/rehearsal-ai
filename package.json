@@ -18,6 +18,7 @@
     "start:api": "uv run --frozen --all-packages uvicorn app.main:app --app-dir apps/api --host 127.0.0.1 --port 8000",
     "typecheck": "npm run typecheck --workspace apps/web",
     "test": "uv run --frozen --all-packages pytest -q",
+    "samples:quick-test": "uv run --frozen --all-packages python scripts/make_samples.py",
     "smoke:sarvam": "uv run --frozen --all-packages python scripts/smoke_test.py",
     "test:e2e": "playwright test"
   },

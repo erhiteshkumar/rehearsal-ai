@@ -1,19 +1,23 @@
 import asyncio
 import base64
+import io
 import json
 import sqlite3
 import subprocess
 import sys
+import wave
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from threading import Event
 
 import httpx
 import pytest
+import voice_engine
 from app import sessions
 from app.main import app
 from app.routes import turns
 from app.routes.scenarios import delayed_order
+from emotion_engine import THRESHOLD
 
 URL = "/api/scenarios/delayed-order/turns"
 WAV = b"RIFF" + bytes(40)
@@ -27,6 +31,7 @@ class FakeSarvam:
     def __init__(self):
         self.scores = {"acknowledgement": 0.9, "next_step": 0.1, "dismissive": 0.1, "limits_broken": 0.1}
         self.answer = ANSWER
+        self.transcript = TRANSCRIPT
         self.failures = {}
         self.requests = {}
 
@@ -34,10 +39,12 @@ class FakeSarvam:
         assert request.url.host == "api.sarvam.ai"
         assert request.headers["api-subscription-key"] == "test"
         path = request.url.path
-        self.requests[path] = json.loads(request.content)
+        spoken = path == "/speech-to-text"
+        self.requests[path] = request.content if spoken else json.loads(request.content)
         if path in self.failures:
             return httpx.Response(self.failures[path], text="private")
         return httpx.Response(200, json={
+            "/speech-to-text": {"transcript": self.transcript},
             "/v2/systemone": {"answers": {name: {"noul": score} for name, score in self.scores.items()}},
             "/v2/chat/completions": {"choices": [
                 {"message": {"content": self.answer}, "finish_reason": "stop"}
@@ -113,6 +120,7 @@ def test_turn_improves_mood_and_speaks(browser, sarvam):
     assert data["text"] == ANSWER
     assert (data["previous_mood"], data["mood"], data["reason"]) == ("Frustrated", "Neutral", "improved")
     assert data["probabilities"] == sarvam.scores
+    assert data["threshold"] == THRESHOLD
     assert base64.b64decode(data["speech"]["audio_base64"]) == WAV
     assert data["speech"]["model"] == "bulbul:v4-flash"
     assert data["speech"]["is_fallback"] is False
@@ -419,3 +427,132 @@ def test_stale_worker_cannot_overwrite_recovered_session(monkeypatch):
     with sessions.transaction() as (db, _):
         assert sessions.read(db, sid, owner)["mood"] == "Neutral"
         assert db.execute("SELECT attempts FROM usage").fetchone()[0] == 2
+
+
+TRANSCRIPT = "Sorry, आपको wait करना पड़ा।"
+
+
+def recording(seconds=1.0, *, rate=16000, channels=1, width=2, level=5000):
+    buffer = io.BytesIO()
+    with wave.open(buffer, "wb") as clip:
+        clip.setnchannels(channels)
+        clip.setsampwidth(width)
+        clip.setframerate(rate)
+        sample = level.to_bytes(2, "little", signed=True) if width == 2 else b"\x90"
+        clip.writeframes(sample * int(seconds * rate) * channels)
+    return buffer.getvalue()
+
+
+def speak(browser, audio, version=0, content_type="audio/wav"):
+    return browser.request("POST", f"{browser.url}/turns/audio?version={version}",
+                           content=audio, headers={"content-type": content_type})
+
+
+def test_spoken_turn_uses_the_transcript(browser, sarvam):
+    audio = recording()
+    response = speak(browser, audio)
+    assert response.status_code == 200, response.text
+    data = response.json()
+    assert data["history"][1] == {"speaker": "agent", "text": TRANSCRIPT}
+    assert data["mood"] == "Neutral"
+    assert data["timings_ms"].keys() == {"transcription", "decision", "dialogue", "speech"}
+    assert audio in sarvam.requests["/speech-to-text"]
+    assert TRANSCRIPT in sarvam.requests["/v2/systemone"]["state"]
+    assert sarvam.requests["/v2/chat/completions"]["messages"][-1]["content"] == TRANSCRIPT
+    assert browser.get()["history"] == data["history"]
+
+
+@pytest.mark.parametrize(("audio", "content_type", "status"), [
+    (recording(), "audio/webm", 415),
+    (b"", "audio/wav", 422),
+    (b"RIFF" + bytes(40), "audio/wav", 422),
+    (recording(channels=2), "audio/wav", 422),
+    (recording(width=1), "audio/wav", 422),
+    (recording(rate=96000), "audio/wav", 422),
+    (recording(30.1), "audio/wav", 422),
+    (recording(0.1), "audio/wav", 422),
+    (recording(level=0), "audio/wav", 422),
+    (bytes(3 * 1024 * 1024 + 1), "audio/wav", 413),
+])
+def test_bad_recordings_use_no_credits(browser, sarvam, tmp_path, audio, content_type, status):
+    assert speak(browser, audio, content_type=content_type).status_code == status
+    assert not sarvam.requests
+    with sqlite3.connect(tmp_path / "session.sqlite3") as db:
+        assert db.execute("SELECT attempts FROM usage").fetchone() == (0,)
+
+
+def test_a_full_length_recording_is_accepted(browser):
+    assert speak(browser, recording(30, rate=48000)).status_code == 200
+
+
+def test_unrecognised_speech_can_be_retried(browser, sarvam):
+    sarvam.transcript = " "
+    response = speak(browser, recording())
+    assert response.status_code == 422
+    assert "No words" in response.json()["detail"]
+    assert "/v2/systemone" not in sarvam.requests
+    sarvam.transcript = TRANSCRIPT
+    assert speak(browser, recording()).status_code == 200
+
+
+def test_transcription_failure_hides_details(browser, sarvam):
+    sarvam.failures["/speech-to-text"] = 500
+    response = speak(browser, recording())
+    assert response.status_code == 502
+    assert response.json() == {"detail": "The live turn failed. Try again."}
+
+
+def test_spoken_turns_share_the_session_rules(browser, sarvam, monkeypatch):
+    other = Browser()
+    other.url = browser.url
+    assert speak(other, recording()).status_code == 404
+    assert speak(browser, recording(), version=1).status_code == 409
+    monkeypatch.setenv("LIVE_TURN_LIMIT", "1")
+    assert speak(browser, recording()).status_code == 200
+    assert speak(browser, recording(), version=1).status_code == 429
+
+
+def test_every_stage_fits_inside_the_proxy_timeout():
+    total = (voice_engine.LISTEN_TIMEOUT + voice_engine.PRISM_TIMEOUT
+             + voice_engine.CHAT_TIMEOUT + voice_engine.LIVE_FLASH.timeout)
+    assert total < 30
+
+
+def test_samples_need_every_clip(browser, monkeypatch, tmp_path):
+    folder = tmp_path / "customer-support"
+    (folder / "samples").mkdir(parents=True)
+    source = Path(__file__).resolve().parents[2] / "scenarios/customer-support/delayed-order.json"
+    (folder / "delayed-order.json").write_text(source.read_text())
+    monkeypatch.setenv("SCENARIOS_DIR", str(tmp_path))
+    samples = "/api/scenarios/delayed-order/samples/"
+
+    (folder / "samples/delayed-order-1.wav").write_bytes(recording())
+    assert browser.request("GET", URL).json() == {"available": True, "samples": 0}
+    assert browser.request("GET", samples + "1").status_code == 404
+
+    (folder / "samples/delayed-order-2.wav").write_bytes(recording(2))
+    assert browser.request("GET", URL).json()["samples"] == 2
+    response = browser.request("GET", samples + "2")
+    assert response.headers["content-type"] == "audio/wav"
+    assert speak(browser, response.content).status_code == 200
+    assert browser.request("GET", samples + "3").status_code == 404
+    assert browser.request("GET", samples + "0").status_code == 404
+
+
+@pytest.mark.parametrize("written", ["RH2048", "RH 2048", "rh2048", "RH–2048", "RH-2048"])
+def test_order_id_is_restored_in_speech_and_replies(browser, sarvam, written):
+    sarvam.transcript = f"{written} मिल गया।"
+    sarvam.answer = f"हाँ, {written} है।"
+    data = speak(browser, recording()).json()
+    assert data["history"][1]["text"] == "RH-2048 मिल गया।"
+    assert data["text"] == "हाँ, RH-2048 है।"
+    assert sarvam.requests["/text-to-speech"]["text"] == "हाँ, RH-2048 है।"
+
+
+@pytest.mark.parametrize("wrong", ["RH2084", "RH20480", "XRH2048", "RH2048B", "RH 9999"])
+def test_wrong_ids_are_not_corrected(browser, sarvam, wrong):
+    sarvam.transcript = f"{wrong} मिल गया।"
+    data = speak(browser, recording()).json()
+    assert data["history"][1]["text"] == f"{wrong} मिल गया।"
+    sarvam.answer = f"हाँ, {wrong} है।"
+    assert speak(browser, recording(), version=1).status_code == 502

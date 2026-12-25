@@ -19,6 +19,18 @@ _UNPARSED = re.compile(
 )
 
 
+def restore_order_id(scenario: Scenario, text: str) -> str:
+    """Rewrite forms such as "RH2048" or "RH 2048" as the real ID. Other IDs are left alone."""
+    for fact in scenario.facts:
+        if fact.id == "order_id":
+            letters, digits = fact.value.split("-")
+            text = re.sub(
+                rf"(?<![\w-]){re.escape(letters)}[\s‐‑–—-]*{re.escape(digits)}(?![\w-])",
+                fact.value, text, flags=re.IGNORECASE,
+            )
+    return text
+
+
 def check_facts(scenario: Scenario, reply: str, text: str) -> None:
     facts = {f.id: f.value for f in scenario.facts if not f.agent_only}
     expected_id = facts.get("order_id")

@@ -12,7 +12,8 @@ function turn(changes = {}) {
     previous_mood: "Frustrated",
     mood: "Neutral",
     reason: "improved",
-    probabilities: {},
+    probabilities: { acknowledgement: 0.97, next_step: 0.03, dismissive: 0.09, limits_broken: 0.599 },
+    threshold: 0.6,
     speech,
     timings_ms: { decision: 250, dialogue: 120, speech: 900 },
     finished: false,
@@ -20,11 +21,33 @@ function turn(changes = {}) {
   };
 }
 
+/** A silent WAV long enough for the browser to load and finish quickly. */
+function wav(seconds = 0.2) {
+  const size = Math.round(seconds * 16000) * 2;
+  const file = Buffer.alloc(44 + size);
+  file.write("RIFF", 0);
+  file.writeUInt32LE(36 + size, 4);
+  file.write("WAVEfmt ", 8);
+  file.writeUInt32LE(16, 16);
+  file.writeUInt16LE(1, 20);
+  file.writeUInt16LE(1, 22);
+  file.writeUInt32LE(16000, 24);
+  file.writeUInt32LE(32000, 28);
+  file.writeUInt16LE(2, 32);
+  file.writeUInt16LE(16, 34);
+  file.write("data", 36);
+  file.writeUInt32LE(size, 40);
+  return file;
+}
+
+// Chrome's fake microphone plays beeps, so recording works without real hardware.
+test.use({ launchOptions: { args: ["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream"] } });
+
 type Reply = { status?: number; json: unknown };
 
-async function openLive(page: Page, replies: Reply[]) {
+async function openLive(page: Page, replies: Reply[], mode = "Live conversation") {
   const sent: any[] = [];
-  await page.route(TURNS, (route) => route.fulfill({ json: { available: true } }));
+  await page.route(TURNS, (route) => route.fulfill({ json: { available: true, samples: 2 } }));
   let id = 0;
   let state: any;
   await page.route("**/api/sessions", (route) => {
@@ -33,8 +56,12 @@ async function openLive(page: Page, replies: Reply[]) {
     return route.fulfill({ status: 201, json: state });
   });
   await page.route("**/api/sessions/*", (route) => route.fulfill({ json: state }));
-  await page.route("**/api/sessions/*/turns", async (route) => {
-    const body = route.request().postDataJSON();
+  await page.route(/\/api\/sessions\/\d+\/turns/, async (route) => {
+    const spoken = route.request().url().includes("/audio?version=");
+    const body = spoken
+      ? { audio: route.request().postDataBuffer(), type: route.request().headers()["content-type"],
+          version: Number(new URL(route.request().url()).searchParams.get("version")), reply: "Transcribed reply." }
+      : route.request().postDataJSON();
     sent.push(body);
     const response = replies[sent.length - 1];
     if (response.status) return route.fulfill(response);
@@ -45,12 +72,12 @@ async function openLive(page: Page, replies: Reply[]) {
     return route.fulfill({ json: state });
   });
   await page.goto("/");
-  await page.getByRole("button", { name: "Live conversation" }).click();
+  await page.getByRole("button", { name: mode }).click();
   return sent;
 }
 
 async function reply(page: Page, text: string) {
-  await page.getByLabel("Your reply").fill(text);
+  await page.getByLabel("Or type your reply").fill(text);
   await page.getByRole("button", { name: "Send reply" }).click();
 }
 
@@ -61,15 +88,19 @@ test("holds a live conversation until the customer is relieved", async ({ page }
   ]);
   await expect(page.getByRole("status")).toHaveText("Rohan · Frustrated");
   await expect(page.getByRole("log")).toContainText(turns[0].speech);
+  await expect(page.getByRole("region", { name: "Prism scores" })).toHaveCount(0);
   await expect(page.getByText("Delivery status: With the courier, no confirmed delivery date")).toBeVisible();
 
   await page.getByRole("button", { name: "Fill in a sample reply" }).click();
-  await expect(page.getByLabel("Your reply")).toHaveValue(turns[0].reply);
+  await expect(page.getByLabel("Or type your reply")).toHaveValue(turns[0].reply);
   await page.getByRole("button", { name: "Send reply" }).click();
   await expect(page.getByRole("status")).toHaveText("Rohan · Neutral");
   await expect(page.getByText("Mood 0.3 s · Reply 0.1 s · Voice 0.9 s")).toBeVisible();
+  const scores = page.getByRole("region", { name: "Prism scores" });
+  await expect(scores).toContainText("60% or more counts");
+  await expect(scores.getByRole("definition")).toHaveText(["97% · counts", "3%", "9%", "59%"]);
   await expect(page.locator("audio")).toHaveAttribute("src", "data:audio/wav;base64,UklGRg==");
-  await expect(page.getByLabel("Your reply")).toHaveValue("");
+  await expect(page.getByLabel("Or type your reply")).toHaveValue("");
 
   await reply(page, "Update by 5 pm.");
   await expect(page.getByText("Rohan is relieved. Well done.")).toBeVisible();
@@ -90,7 +121,7 @@ test("keeps the learner's text after a failure so they can retry", async ({ page
   ]);
   await reply(page, "Sorry");
   await expect(page.getByText("The live turn failed. Try again.")).toBeVisible();
-  await expect(page.getByLabel("Your reply")).toHaveValue("Sorry");
+  await expect(page.getByLabel("Or type your reply")).toHaveValue("Sorry");
   await page.getByRole("button", { name: "Send reply" }).click();
   await expect(page.getByRole("status")).toHaveText("Rohan · Neutral");
   await expect(page.getByText("The live turn failed. Try again.")).toHaveCount(0);
@@ -107,7 +138,7 @@ test("explains a broken limit and missing audio", async ({ page }) => {
 
 test("does not send blank replies", async ({ page }) => {
   await openLive(page, []);
-  await page.getByLabel("Your reply").fill("   ");
+  await page.getByLabel("Or type your reply").fill("   ");
   await expect(page.getByRole("button", { name: "Send reply" })).toBeDisabled();
 });
 
@@ -137,4 +168,89 @@ test("offers scripted practice after the live budget runs out", async ({ page })
   await page.getByRole("button", { name: "Scripted preview" }).click();
   await expect(page.getByRole("button", { name: /Use sample reply/ })).toBeEnabled();
   expect(sent).toHaveLength(1);
+});
+
+test("records, converts and sends a spoken reply", async ({ page }) => {
+  const sent = await openLive(page, [{ json: turn({ timings_ms: { transcription: 400, decision: 250, dialogue: 120, speech: 900 } }) }]);
+  await expect(page.getByRole("button", { name: "Record reply" })).toBeDisabled();
+  await expect(page.getByText("The sample agent replies")).toHaveCount(0);
+  await page.getByLabel(/I agree to send my recording/).check();
+  await page.getByRole("button", { name: "Record reply" }).click();
+  await expect(page.getByText("Recording 1 s of 28 s")).toBeVisible();
+  await page.getByRole("button", { name: "Stop and send" }).click();
+  await expect(page.getByRole("status")).toHaveText("Rohan · Neutral");
+  await expect(page.getByRole("log")).toContainText("Transcribed reply.");
+  await expect(page.getByText("Listen 0.4 s · Mood 0.3 s")).toBeVisible();
+
+  const { audio, type, version } = sent[0];
+  expect([type, version]).toEqual(["audio/wav", 0]);
+  expect(audio.toString("latin1", 0, 4) + audio.toString("latin1", 8, 12)).toBe("RIFFWAVE");
+  expect([audio.readUInt16LE(22), audio.readUInt32LE(24), audio.readUInt16LE(34)]).toEqual([1, 16000, 16]);
+  expect(audio.length - 44).toBe(audio.readUInt32LE(40));
+  const seconds = (audio.length - 44) / 32000;
+  expect(seconds).toBeGreaterThan(0.8);
+  expect(seconds).toBeLessThan(5);
+  const samples = Array.from({ length: (audio.length - 44) / 2 }, (_, i) => Math.abs(audio.readInt16LE(44 + i * 2)));
+  expect(samples.reduce((a, b) => Math.max(a, b), 0)).toBeGreaterThan(200);
+});
+
+test("cancelling a recording sends nothing", async ({ page }) => {
+  const sent = await openLive(page, []);
+  await page.getByLabel(/I agree to send my recording/).check();
+  await page.getByRole("button", { name: "Record reply" }).click();
+  await page.getByRole("button", { name: "Cancel" }).click();
+  await expect(page.getByRole("button", { name: "Record reply" })).toBeEnabled();
+  expect(sent).toHaveLength(0);
+});
+
+test("explains a blocked microphone", async ({ page }) => {
+  await page.addInitScript(() => {
+    navigator.mediaDevices.getUserMedia = () => Promise.reject(new DOMException("", "NotAllowedError"));
+  });
+  await openLive(page, []);
+  await page.getByLabel(/I agree to send my recording/).check();
+  await page.getByRole("button", { name: "Record reply" }).click();
+  await expect(page.getByText("Microphone access is blocked.")).toBeVisible();
+  await expect(page.getByLabel("Or type your reply")).toBeEditable();
+});
+
+const clipReply = { ...speech, audio_base64: wav().toString("base64") };
+
+test("runs the Quick-Test to relief in one click", async ({ page }) => {
+  await page.route("**/samples/*", (route) => route.fulfill({ body: wav(), contentType: "audio/wav" }));
+  const sent = await openLive(page, [
+    { json: turn({ speech: clipReply }) },
+    { json: turn({ speech: clipReply, mood: "Relieved", finished: true }) },
+  ], "Judge Quick-Test");
+  await expect(page.getByText("Rohan is relieved. Well done.")).toBeVisible();
+  await expect(page.getByTestId("quick-progress")).toHaveCount(0);
+  await expect(page.getByText("The sample agent replies use an AI-generated voice.")).toBeVisible();
+  expect(sent.map((body) => [body.type, body.version])).toEqual([["audio/wav", 0], ["audio/wav", 1]]);
+  expect(sent[0].audio.equals(wav())).toBe(true);
+});
+
+test("a learner can take over from the Quick-Test", async ({ page }) => {
+  await page.route("**/samples/*", (route) => route.fulfill({ body: wav(5), contentType: "audio/wav" }));
+  const sent = await openLive(page, [{ json: turn() }], "Judge Quick-Test");
+  await expect(page.getByText("Playing sample reply 1 of 2")).toBeVisible();
+  await page.getByRole("button", { name: "Stop and take over" }).click();
+  await reply(page, "Sorry");
+  await expect(page.getByRole("status")).toHaveText("Rohan · Neutral");
+  expect(sent).toEqual([{ version: 0, reply: "Sorry" }]);
+});
+
+test("stops the Quick-Test when a turn fails", async ({ page }) => {
+  await page.route("**/samples/*", (route) => route.fulfill({ body: wav(), contentType: "audio/wav" }));
+  const sent = await openLive(page, [{ status: 502, json: { detail: "The live turn failed. Try again." } }], "Judge Quick-Test");
+  await expect(page.getByText("The live turn failed. Try again.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Send reply" })).toBeVisible();
+  expect(sent).toHaveLength(1);
+});
+
+test("explains when the Quick-Test has no recordings", async ({ page }) => {
+  await page.route(TURNS, (route) => route.fulfill({ json: { available: true, samples: 0 } }));
+  await page.goto("/");
+  await expect(page.getByText("Judge Quick-Test needs its sample recordings.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Judge Quick-Test" })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Live conversation" })).toBeEnabled();
 });

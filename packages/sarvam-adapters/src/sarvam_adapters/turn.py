@@ -5,6 +5,10 @@ import httpx
 from .translate import SarvamError
 
 
+class NoSpeechError(SarvamError):
+    """Saaras answered, but heard no words."""
+
+
 def _post(
     client: httpx.Client, key: str | None, path: str, *, timeout: float = 30, **payload
 ) -> dict:
@@ -31,17 +35,19 @@ def _post(
     return data
 
 
-def transcribe(audio: bytes, key: str | None, *, client: httpx.Client) -> str:
+def transcribe(audio: bytes, key: str | None, *, client: httpx.Client, timeout: float = 30) -> str:
     if not audio:
         raise SarvamError("Missing audio.")
     data = _post(
-        client, key, "/speech-to-text",
+        client, key, "/speech-to-text", timeout=timeout,
         files={"file": ("turn.wav", audio, "audio/wav")},
         data={"model": "saaras:v4", "language_code": "hi-IN", "mode": "codemix"},
     )
     transcript = data.get("transcript")
-    if not isinstance(transcript, str) or not transcript.strip():
+    if not isinstance(transcript, str):
         raise SarvamError("Missing Saaras transcript.")
+    if not transcript.strip():
+        raise NoSpeechError("Empty Saaras transcript.")
     return transcript.strip()
 
 

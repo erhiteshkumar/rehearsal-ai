@@ -4,18 +4,23 @@ import logging
 import os
 import secrets
 from collections.abc import Iterator
+from pathlib import Path
 from typing import Annotated, Literal
 from uuid import UUID
 
 import httpx
 from contracts.scenario import Mood
-from fastapi import APIRouter, Depends, HTTPException, Request, Response
+from emotion_engine import THRESHOLD
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
+from fastapi.responses import FileResponse
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 from sarvam_adapters.translate import SarvamError
+from sarvam_adapters.turn import NoSpeechError
 from voice_engine import Line, run_turn
 
 from app import sessions
-from app.routes.scenarios import delayed_order
+from app.audio import recorded_wav
+from app.routes.scenarios import delayed_order, get_scenarios_dir
 
 router = APIRouter()
 logger = logging.getLogger(__name__)
@@ -27,6 +32,11 @@ class TurnRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
     version: int = Field(strict=True, ge=0)
     reply: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=500)]
+
+
+class Availability(BaseModel):
+    available: bool
+    samples: int
 
 
 class Speech(BaseModel):
@@ -49,6 +59,7 @@ class TurnResponse(Session):
     previous_mood: Mood
     reason: str
     probabilities: dict[str, float]
+    threshold: float = THRESHOLD
     speech: Speech | None
     timings_ms: dict[str, int]
 
@@ -85,14 +96,34 @@ def enabled_limits() -> sessions.Limits:
     return limits
 
 
+def sample_clips() -> list[Path]:
+    """Recorded agent replies for the Quick-Test, one per scripted reply. All or none."""
+    folder = get_scenarios_dir() / "customer-support" / "samples"
+    replies = sum(turn.reply is not None for turn in delayed_order().turns)
+    clips = [folder / f"delayed-order-{number}.wav" for number in range(1, replies + 1)]
+    return clips if all(clip.is_file() for clip in clips) else []
+
+
+@router.get("/scenarios/delayed-order/samples/{number}")
+def sample_clip(number: int) -> FileResponse:
+    clips = sample_clips()
+    if not 1 <= number <= len(clips):
+        raise HTTPException(404, "Sample not found.")
+    return FileResponse(clips[number - 1], media_type="audio/wav")
+
+
 @router.get("/scenarios/delayed-order/turns")
-def live_availability(owner: Owner) -> dict[str, bool]:
+def live_availability(owner: Owner) -> Availability:
+    return Availability(available=_can_start(owner), samples=len(sample_clips()))
+
+
+def _can_start(owner: sessions.Client) -> bool:
     limits = sessions.Limits.configured()
     if not api_key() or not limits.enabled:
-        return {"available": False}
+        return False
     with sessions.transaction() as (db, _):
-        return {"available": not sessions.blocked(db, owner, limits)
-                and not sessions.blocked(db, owner, limits, "start")}
+        return (not sessions.blocked(db, owner, limits)
+                and not sessions.blocked(db, owner, limits, "start"))
 
 
 @router.post("/sessions", status_code=201)
@@ -114,20 +145,33 @@ def finish_session(sid: UUID, owner: Owner) -> Session:
 @router.post("/sessions/{sid}/turns")
 def create_turn(sid: UUID, body: TurnRequest, owner: Owner,
                 client: Annotated[httpx.Client, Depends(get_client)]) -> TurnResponse:
+    return _take_turn(sid, body.version, body.reply, owner, client)
+
+
+@router.post("/sessions/{sid}/turns/audio")
+def create_spoken_turn(sid: UUID, version: Annotated[int, Query(ge=0)],
+                       audio: Annotated[bytes, Depends(recorded_wav)], owner: Owner,
+                       client: Annotated[httpx.Client, Depends(get_client)]) -> TurnResponse:
+    """Take a turn from a WAV recording. The audio is sent to Saaras and never stored."""
+    return _take_turn(sid, version, audio, owner, client)
+
+
+def _take_turn(sid: UUID, version: int, reply: str | bytes, owner: sessions.Client,
+               client: httpx.Client) -> TurnResponse:
     limits = enabled_limits()
     scenario = delayed_order()
-    state, lease = sessions.reserve(str(sid), body.version, owner, limits)
+    state, lease = sessions.reserve(str(sid), version, owner, limits)
     completed = None
     try:
         history = [Line(**line) for line in state["history"]]
-        turn = run_turn(scenario, history, body.reply, state["mood"], api_key(),
+        turn = run_turn(scenario, history, reply, state["mood"], api_key(),
                         client=client, speaker=SPEAKER)
         if turn.speech_error:
             logger.warning("Live turn has no audio: %s", turn.speech_error)
         version = state["version"] + 1
         result = TurnResponse(
             id=str(sid), version=version, text=turn.text,
-            history=[*history, Line("agent", body.reply), Line("customer", turn.text)],
+            history=[*history, Line("agent", turn.reply), Line("customer", turn.text)],
             previous_mood=turn.change.previous, mood=turn.change.mood,
             reason=turn.change.reason, probabilities=turn.probabilities,
             speech=turn.clip and Speech(
@@ -139,6 +183,8 @@ def create_turn(sid: UUID, body: TurnRequest, owner: Owner,
         )
         completed = result.model_dump(include={"history", "mood", "finished"})
         return result
+    except NoSpeechError:
+        raise HTTPException(422, "No words were recognised. Speak clearly and try again.") from None
     except SarvamError as error:
         logger.warning("Live turn failed: %s", error)
         raise HTTPException(502, "The live turn failed. Try again.") from None
