@@ -127,3 +127,16 @@ def test_failures():
 
 def test_the_report_fits_inside_the_proxy_timeout():
     assert 2 * PRISM_TIMEOUT + CHAT_TIMEOUT < 28
+
+
+def test_allowed_help_always_counts_as_a_specific_action():
+    # Seen live: Prism accepted the courier check as allowed help, but not as a specific action.
+    report, _ = run(FIRST, SECOND, yes={SECOND: GOOD[SECOND] - {"offers_action"}})
+    assert by_id(report)["solution"].points == 4
+    assert report.score == 100
+
+
+def test_a_dropped_suggestion_logs_why_without_the_conversation(caplog):
+    run(FIRST, SECOND, better="Aapka ₹500 wapas milega.")
+    assert "Suggestion dropped: 105B reply changed a case fact." in caplog.text
+    assert "₹500" not in caplog.text

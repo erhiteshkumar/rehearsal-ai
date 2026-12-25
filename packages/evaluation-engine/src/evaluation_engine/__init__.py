@@ -1,5 +1,6 @@
 """Rehearsal AI evaluation engine: a coaching report drawn only from the learner's own replies."""
 
+import logging
 from collections.abc import Mapping, Sequence
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
@@ -11,6 +12,8 @@ from sarvam_adapters.translate import SarvamError
 from sarvam_adapters.turn import chat_reply, yes_probabilities
 from voice_engine import Line
 from voice_engine.facts import check_facts, restore_order_id
+
+logger = logging.getLogger(__name__)
 
 # Replies are judged at the same time, so the three stages stay under the proxy's 30-second limit.
 PRISM_TIMEOUT = 5
@@ -137,7 +140,8 @@ def evaluate(scenario: Scenario, history: Sequence[Line], key: str | None, *, cl
     target = _weakest_reply(missed, answers)
     try:
         improvement = _improve(scenario, history[:replies[target]], quotes[target], missed, key, client)
-    except SarvamError:
+    except SarvamError as error:
+        logger.warning("Suggestion dropped: %s", error)
         improvement = None
     return Report(round(points * 100 / max_points), points, max_points, criteria, improvement, drill)
 
@@ -154,6 +158,8 @@ def _judge(scenario: Scenario, before: Sequence[Line], reply: str, key: str | No
     # IDs and amounts can be compared exactly, so do not leave them to a probability.
     if _changes_facts(scenario, reply):
         answers["wrong_facts"] = 1.0
+    # Checking with the courier or sending an update is a specific action, so the two answers must agree.
+    answers["offers_action"] = max(answers["offers_action"], answers["allowed_action"])
     return answers
 
 
