@@ -158,7 +158,7 @@ test("shows a coaching report, even after a failed attempt", async ({ page }) =>
   await expect(results.getByRole("heading", { level: 3 })).toHaveCount(5);
   await expect(results.getByText("Missed: Next steps second check")).toBeVisible();
   await expect(results.getByRole("blockquote")).toHaveCount(4);
-  await expect(page.getByRole("region", { name: "One improved reply" })).toContainText("Main aaj 5 baje tak update dunga.");
+  await expect(page.getByRole("region", { name: "One improved reply" })).toContainText("Stronger reply, written by AIMain aaj 5 baje tak update dunga.");
   await page.getByText("Full conversation").click();
   await expect(page.getByText(turns[0].speech)).toBeVisible();
   expect(asked()).toBe(2);
@@ -181,6 +181,16 @@ test("ends a conversation early and explains a missing suggestion", async ({ pag
   await expect(page.getByText("No suggestion is available this time.")).toBeVisible();
   await expect(page.getByRole("region", { name: "Score" })).toContainText("Neutral");
   expect(ended).toBe(1);
+});
+
+test("does not call a rewrite stronger when nothing was missed", async ({ page }) => {
+  await openLive(page, [{ json: turn({ mood: "Relieved", finished: true }) }]);
+  await fakeReports(page, [{ json: { ...report, score: 100, points: 20, improvement: { ...report.improvement, adds: [] } } }]);
+  await reply(page, "Sorry");
+  await page.getByRole("button", { name: "See coaching report" }).click();
+  const improved = page.getByRole("region", { name: "One improved reply" });
+  await expect(improved).toContainText("Another way to say it, written by AI");
+  await expect(improved).not.toContainText("Stronger reply");
 });
 
 test("offers scripted practice when no report can be paid for", async ({ page }) => {

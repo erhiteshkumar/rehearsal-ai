@@ -39,7 +39,8 @@ export default function Report({ report, mood, customer, history, onRestart }: P
         <div className="relative size-32 shrink-0">
           <svg aria-hidden="true" viewBox="0 0 36 36" fill="none" strokeWidth="3" className="size-full -rotate-90">
             <circle cx="18" cy="18" r="16" className="stroke-stone-200" />
-            {score > 0 && <circle cx="18" cy="18" r="16" pathLength="100" strokeDasharray={`${score} 100`} className="stroke-brand" />}
+            {score > 0 && <circle cx="18" cy="18" r="16" pathLength="100"
+              strokeDasharray={score < 100 ? `${score} 100` : undefined} className="stroke-brand" />}
           </svg>
           <p className="absolute inset-0 flex flex-col items-center justify-center">
             <span className="font-display text-4xl font-bold">{score}</span>
@@ -70,14 +71,16 @@ export default function Report({ report, mood, customer, history, onRestart }: P
               <>
                 <p className="mt-4 text-sm text-muted">What you said in reply {improvement.original.reply}</p>
                 <blockquote className="mt-1 rounded-lg border border-line bg-well p-4 break-words">{improvement.original.text}</blockquote>
-                <p className="mt-4 text-sm font-semibold text-brand">Stronger reply, written by AI</p>
+                <p className="mt-4 text-sm font-semibold text-brand">
+                  {improvement.adds.length > 0 ? "Stronger reply" : "Another way to say it"}, written by AI
+                </p>
                 <p className="mt-1 rounded-lg border border-relieved/30 bg-relieved-wash p-4 break-words">{improvement.text}</p>
                 {improvement.adds.length > 0 ? (
                   <>
                     <p className="mt-4 text-sm text-muted">What it puts right</p>
                     <ul className="mt-1 space-y-1">{improvement.adds.map((label) => <Tick key={label} met>{label}</Tick>)}</ul>
                   </>
-                ) : <p className="mt-4 text-sm text-muted">You missed nothing. This is another way to say it.</p>}
+                ) : <p className="mt-4 text-sm text-muted">You missed nothing, so there is nothing to put right.</p>}
               </>
             ) : (
               <p className="mt-3">No suggestion is available this time. Your scores are not affected.</p>
