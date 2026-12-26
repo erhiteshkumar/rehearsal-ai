@@ -8,13 +8,13 @@
 
 **[Try the live demo](https://rehearsal.hisabai.in)** · **[Watch the 3-minute video](https://youtu.be/Rp4GjEED464)** · **[Practise an interview](https://rehearsal.hisabai.in/#interview)** · **[Open VoiceLab](https://rehearsal.hisabai.in/#voicelab)**
 
-Rehearsal AI lets a support agent practise a difficult Hindi/Hinglish call with an AI customer who reacts to what they say, then coaches them on their replies. Job seekers can upload a resume and practise an interview for a job they want. VoiceLab is a blind listening test that compares two AI voices reading the same lines. This is an entry for the [Sarvam AI Year-End Hackathon](https://www.sarvam.ai/year-end-hackathon).
+Rehearsal AI lets a support agent practise a difficult Hindi/Hinglish call with an AI customer who reacts to what they say, then coaches them on their replies. A one-click demo of the call also runs in English, Tamil, Telugu, Bengali, Gujarati, Kannada and Punjabi. Job seekers can upload a resume and practise an interview for a job they want. VoiceLab is a blind listening test that compares two AI voices reading the same lines. This is an entry for the [Sarvam AI Year-End Hackathon](https://www.sarvam.ai/year-end-hackathon).
 
 ![A finished Quick-Test: the customer has moved from frustrated to relieved after two replies](.github/images/conversation.png)
 
 ## Try it in a minute
 
-1. Choose **Judge Quick-Test**. Two recorded agent replies play through the real pipeline, so no microphone is needed. It takes about half a minute.
+1. Choose **Judge Quick-Test**. Two recorded agent replies play through the real pipeline, so no microphone is needed. It takes about half a minute. It starts in Hindi and Hinglish. To hear it in another of its eight languages, choose one from the menu above the title and the test starts again.
 2. Watch Rohan, the customer, move from frustrated to neutral to relieved. The page shows the probabilities behind each change and the time taken by each stage.
 3. Choose **See coaching report** for a score, the replies that earned it, a suggested reply and a next exercise.
 4. Open **Resume interview** and choose **Use the sample resume**. See how a made-up resume matches a job, then start one of three interview stages.
@@ -41,6 +41,8 @@ The app itself uses Document AI, Saaras, Prism, 105B and Bulbul Flash. The suppo
 
 **Quick-Test on the live site, 26 December 2026:** with Bulbul Flash, the two spoken replies took 1.6 and 1.3 seconds from upload to response, and the coaching report took 0.4 seconds. With the Beta voice later that day, the server spent 1.2 and 1.3 seconds on the two replies, including 0.8 seconds each to make the voice. The two sets were timed differently, so they do not show which voice is faster. The order ID and the 5:00 deadline were transcribed correctly both times. These are single runs, so accuracy, typical latency and costs still need benchmarking. A real microphone reply was checked on a local copy on 25 December.
 
+**Quick-Test in seven more languages, 27 December 2026:** one full run in each language took the customer from frustrated to relieved, with the order ID and the 5:00 deadline transcribed correctly. The Tamil run was repeated on the live site with the Beta voice, where the server spent 1.6 and 1.7 seconds on the two replies. These are single runs, and native speakers have not yet reviewed the Indian-language wording.
+
 The [live check script](scripts/smoke_test.py) keeps speech and transcripts in memory and uses a fixed agent reply for Prism and 105B. CI uses offline fixtures and requires no Sarvam credentials.
 
 ## The problem
@@ -53,7 +55,7 @@ Practising that exchange takes a partner who can react to the agent’s words. A
 
 **Track: Beta Testers (Early Access).** VoiceLab compares Bulbul Flash with an unreleased voice, which is only ever labelled “Beta”. On the live site, the customer in the Judge Quick-Test and Live conversation uses the Beta voice too, so the learner can hear his mood. If Beta fails, Bulbul Flash speaks instead and the page says so. Interviews use Bulbul Flash.
 
-**What works today:** one Hindi/Hinglish customer-support scenario and resume-based job interviews in English, both by voice or text with a coaching report, plus the VoiceLab comparison. Interviews in Hindi are a next step.
+**What works today:** one customer-support scenario in Hindi and Hinglish, and resume-based job interviews in English, both by voice or text with a coaching report, plus the VoiceLab comparison. The Judge Quick-Test runs the same support call in seven more languages: English, Tamil, Telugu, Bengali, Gujarati, Kannada and Punjabi. Interviews in Hindi, and choosing a language in Live conversation, are next steps.
 
 ### Resume interview
 
