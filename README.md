@@ -39,7 +39,7 @@ Choose **Live conversation** to reply in your own words by voice or text. The de
 
 The app itself uses Document AI, Saaras, Prism, 105B and Bulbul Flash. The Quick-Test can also use the unreleased Beta voice. Translation has a working adapter and a live check, but no screen uses it yet.
 
-**Quick-Test on the live site, 26 December 2026:** the two spoken replies took 1.6 and 1.3 seconds from upload to response, and the coaching report took 0.4 seconds. The order ID and the 5:00 deadline were transcribed correctly. This is a single run, so accuracy, typical latency and costs still need benchmarking. A real microphone reply was checked on a local copy on 25 December.
+**Quick-Test on the live site, 26 December 2026:** with Bulbul Flash, the two spoken replies took 1.6 and 1.3 seconds from upload to response, and the coaching report took 0.4 seconds. With the Beta voice later that day, the server spent 1.2 and 1.3 seconds on the two replies, including 0.8 seconds each to make the voice. The two sets were timed differently, so they do not show which voice is faster. The order ID and the 5:00 deadline were transcribed correctly both times. These are single runs, so accuracy, typical latency and costs still need benchmarking. A real microphone reply was checked on a local copy on 25 December.
 
 The [live check script](scripts/smoke_test.py) keeps speech and transcripts in memory and uses a fixed agent reply for Prism and 105B. CI uses offline fixtures and requires no Sarvam credentials.
 
@@ -51,7 +51,7 @@ Practising that exchange takes a partner who can react to the agent’s words. A
 
 ## Hackathon track and scope
 
-**Track: Beta Testers (Early Access).** VoiceLab compares Bulbul Flash with an unreleased voice, which is only ever labelled “Beta”. The Judge Quick-Test can use the Beta voice too, so the customer's tone follows his mood. If Beta fails, Bulbul Flash speaks instead and the page says so. Live conversations and interviews use Bulbul Flash.
+**Track: Beta Testers (Early Access).** VoiceLab compares Bulbul Flash with an unreleased voice, which is only ever labelled “Beta”. On the live site, the Judge Quick-Test uses the Beta voice too, so the customer's tone follows his mood. If Beta fails, Bulbul Flash speaks instead and the page says so. Live conversations and interviews use Bulbul Flash.
 
 **What works today:** one Hindi/Hinglish customer-support scenario and resume-based job interviews in English, both by voice or text with a coaching report, plus the VoiceLab comparison. Interviews in Hindi are a next step.
 
@@ -131,6 +131,8 @@ npm run dev
 ```
 
 Alternatively, run `docker compose up --build`. Open [localhost:3000](http://localhost:3000), select **Use sample reply** twice and restart. The [health endpoint](http://localhost:3000/api/health) checks FastAPI through Next.js. The [interactive API docs](http://localhost:3000/api/docs) include the shared scenario.
+
+A fresh copy runs the scripted preview and the sample resume match. Live modes need a Sarvam key and budget settings, and VoiceLab needs recordings that are not in the repository. Try both on the [live demo](https://rehearsal.hisabai.in).
 
 | Command | Purpose |
 | --- | --- |
