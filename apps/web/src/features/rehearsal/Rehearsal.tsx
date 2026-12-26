@@ -4,9 +4,10 @@ import { useEffect, useState } from "react";
 import scenario from "../../../../../scenarios/customer-support/delayed-order.json";
 import Live, { TURNS_URL } from "./Live";
 import Preview from "./Preview";
+import VoiceLab from "./VoiceLab";
 import { Icon, primary, secondary } from "./ui";
 
-type Mode = "preview" | "quick" | "live";
+type Mode = "preview" | "quick" | "live" | "voicelab";
 type Availability = { live: boolean; samples: number };
 
 const UNAVAILABLE: Availability = { live: false, samples: 0 };
@@ -15,6 +16,9 @@ export default function Rehearsal() {
   const [mode, setMode] = useState<Mode>("preview");
   // null while checking. The scripted preview never depends on the answer.
   const [available, setAvailable] = useState<Availability | null>(null);
+
+  // A shared link can open the blind test directly.
+  useEffect(() => { if (window.location.hash === "#voicelab") setMode("voicelab"); }, []);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -31,6 +35,7 @@ export default function Rehearsal() {
     { id: "preview", label: "Scripted preview", disabled: false },
     { id: "quick", label: "Judge Quick-Test", disabled: !available?.live || !available.samples },
     { id: "live", label: "Live conversation", disabled: !available?.live },
+    { id: "voicelab", label: "VoiceLab", disabled: false },
   ];
 
   return (
@@ -60,14 +65,31 @@ export default function Rehearsal() {
           <p className="mt-3 text-sm text-muted sm:text-right">Judge Quick-Test needs its sample recordings.</p>
         )}
         <section className="pt-8 sm:pt-10">
-          <p className="text-sm font-semibold text-brand">Customer support / Hindi + Hinglish</p>
-          <h1 className="mt-2 font-display text-3xl font-bold tracking-tight sm:text-4xl">{scenario.title}</h1>
-          <p className="mt-2 text-muted">Help a customer whose delivery was due yesterday.</p>
-          {mode === "preview" ? <Preview /> : (
-            <Live key={mode} samples={mode === "quick" ? available?.samples : 0} onPreview={() => setMode("preview")} />
+          {mode === "voicelab" ? (
+            <>
+              <Title eyebrow="Voice comparison / Hindi + Hinglish" title="VoiceLab">Hear the same line in two hidden voices, then find out which was which.</Title>
+              <VoiceLab />
+            </>
+          ) : (
+            <>
+              <Title eyebrow="Customer support / Hindi + Hinglish" title={scenario.title}>Help a customer whose delivery was due yesterday.</Title>
+              {mode === "preview" ? <Preview /> : (
+                <Live key={mode} samples={mode === "quick" ? available?.samples : 0} onPreview={() => setMode("preview")} />
+              )}
+            </>
           )}
         </section>
       </main>
+    </>
+  );
+}
+
+function Title({ eyebrow, title, children }: { eyebrow: string; title: string; children: string }) {
+  return (
+    <>
+      <p className="text-sm font-semibold text-brand">{eyebrow}</p>
+      <h1 className="mt-2 font-display text-3xl font-bold tracking-tight sm:text-4xl">{title}</h1>
+      <p className="mt-2 text-muted">{children}</p>
     </>
   );
 }

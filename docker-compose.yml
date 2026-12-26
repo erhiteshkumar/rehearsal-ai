@@ -12,8 +12,12 @@ services:
       LIVE_PEER_HOURLY: ${LIVE_PEER_HOURLY:-60}
       LIVE_SECURE_COOKIE: ${LIVE_SECURE_COOKIE:-0}
       LIVE_DB_PATH: /srv/private/live.sqlite3
+      VOICELAB_DIR: /srv/voicelab
     volumes:
       - live-data:/srv/private
+      # Git ignores these recordings. Copy them to the server; the app works without them.
+      - ./benchmarks/cache/voicelab:/srv/voicelab:ro
+      - ./scenarios/customer-support/samples:/srv/scenarios/customer-support/samples:ro
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/health', timeout=2)"]
       interval: 5s

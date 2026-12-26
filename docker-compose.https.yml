@@ -1,0 +1,23 @@
+# Public server: adds HTTPS. Point the domain at the server, open ports 80 and 443, then run:
+# DOMAIN=example.com docker compose -f docker-compose.yml -f docker-compose.https.yml up --build -d
+services:
+  api:
+    restart: unless-stopped
+    environment:
+      LIVE_SECURE_COOKIE: 1
+  web:
+    restart: unless-stopped
+  https:
+    image: caddy:2
+    restart: unless-stopped
+    command: caddy reverse-proxy --from ${DOMAIN:?Set DOMAIN to your domain name} --to web:3000
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - https-data:/data
+    depends_on:
+      - web
+
+volumes:
+  https-data:

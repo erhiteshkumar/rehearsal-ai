@@ -78,7 +78,7 @@ def identify(request: Request, response: Response) -> sessions.Client:
         token = secrets.token_urlsafe(32)
         response.set_cookie(COOKIE, token, httponly=True, samesite="strict",
                             secure=request.url.scheme == "https" or os.getenv("LIVE_SECURE_COOKIE") == "1",
-                            path="/api", max_age=86400)
+                            path="/api", max_age=30 * 86400)
     peer = request.client.host if request.client else "unknown"
     return sessions.Client(hashlib.sha256(token.encode()).hexdigest(),
                            hashlib.sha256(peer.encode()).hexdigest())

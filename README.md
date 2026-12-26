@@ -6,7 +6,7 @@
 
 **Day 1** · [![CI](https://github.com/erhiteshkumar/rehearsal-ai/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/erhiteshkumar/rehearsal-ai/actions/workflows/ci.yml)
 
-The browser offers a scripted preview, opt-in live conversations by voice or text with AI voice replies, a one-click Judge Quick-Test that needs no microphone, and a coaching report for finished live conversations. The Python adapters have passed live checks with five Sarvam products using synthetic data. One live Quick-Test on 25 December 2026 completed two spoken turns through Saaras, Prism, 105B and Bulbul. A live microphone reply has also been checked. Four live coaching reports returned scores, and the latest also returned a checked rewrite. VoiceLab is still planned for the [Sarvam AI Year-End Hackathon](https://www.sarvam.ai/year-end-hackathon).
+The browser offers a scripted preview, opt-in live conversations by voice or text with AI voice replies, a one-click Judge Quick-Test that needs no microphone, and a coaching report for finished live conversations. The Python adapters have passed live checks with five Sarvam products using synthetic data. One live Quick-Test on 25 December 2026 completed two spoken turns through Saaras, Prism, 105B and Bulbul. A live microphone reply has also been checked. Four live coaching reports returned scores, and the latest also returned a checked rewrite. VoiceLab compares two saved voices in a blind test. The project is an entry for the [Sarvam AI Year-End Hackathon](https://www.sarvam.ai/year-end-hackathon).
 
 ## Verified integrations
 
@@ -24,11 +24,11 @@ These checks demonstrate API access and response handling. Accuracy, latency dis
 
 A customer switches between Hindi and English while asking about a delayed ₹1,499 order. Can a support agent acknowledge the frustration, confirm the order ID and offer a realistic next step without promising a refund they cannot authorise?
 
-Practising that exchange takes a partner who can react to the agent’s words. A useful simulator also needs to preserve details such as the amount and order ID as the speaker’s tone changes. **Rehearsal AI** will let learners practise the conversation. **VoiceLab** will test whether the generated speech preserves those details and conveys the intended emotion.
+Practising that exchange takes a partner who can react to the agent’s words. A useful simulator also needs to preserve details such as the amount and order ID as the speaker’s tone changes. **Rehearsal AI** will let learners practise the conversation. **VoiceLab** tests whether generated speech preserves those details, and asks listeners which voice fits the intended emotion.
 
 ## Hackathon track and scope
 
-**Target track — Beta Testers (Early Access).** First verify which model, speakers, expressive controls and publication permissions are available. Bulbul Flash is the verified baseline and planned fallback. Public comparisons depend on permission to publish the relevant outputs. The app will identify the active model and flag fallback runs in the results.
+**Target track — Beta Testers (Early Access).** First verify which model, speakers, expressive controls and publication permissions are available. Bulbul Flash is the verified baseline and planned fallback. Public comparisons depend on permission to publish the relevant outputs. An unreleased voice is only ever labelled “Beta”.
 
 **Fallback — Resolution 04 (Learn a New Skill).** If beta access is delayed or restricted by the morning of 26 December IST, focus the submission on conversation practice with Flash and transcript-based coaching. Submit under one track and report only models actually tested.
 
@@ -74,7 +74,24 @@ The browser will play the reply and show time spent at each stage. The benchmark
 
 ## VoiceLab evaluation plan
 
-[Two synthetic prompts](benchmarks/datasets/adversarial/delayed-order.json) seed the planned benchmark.
+The first version uses [16 synthetic lines](benchmarks/datasets/voicelab.json) with amounts, order IDs, dates, a code and a mood change. In the first round, both voices read ten lines with the same speaker and default settings. In the mood round, they read six short frustrated or relieved lines, each using its own most expressive setting. Saaras transcribes every clip, and the [runner](benchmarks/runners/voicelab.py) counts changed words and lost details. Listeners then vote without knowing which voice is which. Names and vote totals stay hidden until they finish the mood round.
+
+**First run:** 10 Flash and 10 Beta clips, with no failed requests. Saaras heard all 13 details correctly in both voices, with no changed words. These lines were therefore too easy to separate the voices on accuracy. Emotion and naturalness need listeners’ votes, and one clip per line is too few to compare speed.
+
+**Mood round:** 6 Flash and 6 Beta clips, with no failed requests. All 4 details survived in both voices, with no changed words.
+
+**Listener results:** 10 listeners, one browser each, cast 42 votes by 26 December 2026. The team’s own votes and an earlier pilot are excluded. A listener leans towards a voice if they chose it more often than the other on the four frustrated lines.
+
+| Frustrated lines | Leaned Beta | Leaned Flash | No lean | Two-sided sign test |
+| --- | --- | --- | --- | --- |
+| Finished the mood round | 3 | 0 | 0 | p = 0.25 |
+| Everyone who voted | 8 | 1 | 1 | p = 0.04 |
+
+This is an early sign that Beta conveys frustration better, not proof. Only 3 of the 10 listeners finished the round, fewer than the 6 we wanted, and 4 of the 8 leans towards Beta rest on a single vote. The two relieved lines went the other way, with 4 votes for Flash and 2 for Beta from three listeners, too few to pick a winner. On the ordinary lines, two listeners gave 6 ties, 4 votes for Flash and 2 for Beta, after the voice names had been shown.
+
+The runner prints its plan without making requests. Set `VOICELAB_BETA_MODEL`, `VOICELAB_BETA_MOODS` and `VOICELAB_SPEAKER` privately, then add `--run`. A full run makes up to 64 billable requests. Finished clips are kept, so running it again only fills gaps. Clips and raw results stay in ignored folders.
+
+**Sharing:** add `#voicelab` to the address to open the blind test directly. Copy `benchmarks/cache/voicelab/` to the server first, because Git ignores it. Compose mounts that folder read-only, and [docker-compose.https.yml](docker-compose.https.yml) adds HTTPS for a public domain. Live turns stay off unless you set a budget.
 
 ## Getting started
 
@@ -127,7 +144,7 @@ Use `POST /api/sessions` to start and `GET /api/sessions/{id}` to resume with th
 | [apps/api](apps/api) | FastAPI health, scenario and live session routes |
 | [packages](packages) | Shared Python contracts, scenario loader, Sarvam adapters and planned engine packages |
 | [scenarios](scenarios) | Scripted conversations and JSON Schema |
-| [benchmarks](benchmarks) | VoiceLab datasets and future runners, metrics and reports |
+| [benchmarks](benchmarks) | VoiceLab test lines and the runner that records and scores them |
 | [tests](tests) | Unit, integration and browser checks |
 | [scripts](scripts) | Optional Sarvam smoke check |
 

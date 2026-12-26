@@ -26,3 +26,4 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - run: npm run test:e2e
       - run: docker compose config -q
+      - run: DOMAIN=example.com docker compose -f docker-compose.yml -f docker-compose.https.yml config -q

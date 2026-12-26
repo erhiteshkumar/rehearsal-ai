@@ -23,6 +23,7 @@ class SpeechModel:
     max_chars: int
     timeout: float
     mood_prefixes: Mapping[str, str] = field(default_factory=dict)
+    temperature: float | None = None  # Higher is more expressive. None keeps the service default.
 
 
 FLASH = SpeechModel(id="bulbul:v4-flash", max_chars=2500, timeout=15)
@@ -83,7 +84,7 @@ def synthesize(
                     "language_code": language_code,
                     "model": model.id,
                     "speaker": speaker,
-                },
+                } | ({} if model.temperature is None else {"temperature": model.temperature}),
                 follow_redirects=False,
                 timeout=model.timeout,
             )
