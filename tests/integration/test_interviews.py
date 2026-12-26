@@ -259,8 +259,14 @@ def test_full_interview(docs, stage):
         assert ("last reply" in docs.chat["messages"][0]["content"]) is (version == 4)
     assert turn.json()["mood"] == "Relieved"
     assert "12 dashboards" in docs.prism["state"]  # Needed to notice a reply that contradicts the resume.
+    assert "Adding experience the resume does not mention is not a conflict" in json.dumps(docs.prism)
     prompt = docs.chat["messages"][0]["content"]
     assert "the interviewer" in prompt and "12 dashboards" in prompt and "customer in a support call" not in prompt
+
+    # Each requirement says whether the resume shows it, so the interviewer cannot mix up the job and the resume.
+    assert "and the resume shows it: SQL" in prompt
+    assert "shows only part of it: Explaining results" in prompt
+    assert "but the resume does not mention it: Python" in prompt
 
     checks = {check["id"]: 0.9 for c in session["scenario"]["playbook"]["criteria"] for check in c["checks"]}
     docs.turns.scores = checks | {"unclear": 0.1, "contradicts": 0.1}
