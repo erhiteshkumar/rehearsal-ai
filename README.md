@@ -4,9 +4,26 @@
 
 ![Copyright](https://img.shields.io/badge/Copyright-All%20Rights%20Reserved-blue)
 
-**Day 1** · [![CI](https://github.com/erhiteshkumar/rehearsal-ai/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/erhiteshkumar/rehearsal-ai/actions/workflows/ci.yml)
+[![CI](https://github.com/erhiteshkumar/rehearsal-ai/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/erhiteshkumar/rehearsal-ai/actions/workflows/ci.yml)
 
-The browser offers a scripted preview, opt-in live conversations by voice or text with AI voice replies, a one-click Judge Quick-Test that needs no microphone, and a coaching report for finished live conversations. The Python adapters have passed live checks with five Sarvam products using synthetic data. One live Quick-Test on 25 December 2026 completed two spoken turns through Saaras, Prism, 105B and Bulbul. A live microphone reply has also been checked. Four live coaching reports returned scores, and the latest also returned a checked rewrite. VoiceLab compares two saved voices in a blind test. The project is an entry for the [Sarvam AI Year-End Hackathon](https://www.sarvam.ai/year-end-hackathon).
+**[Try the live demo](https://rehearsal.hisabai.in)** · **[Open VoiceLab](https://rehearsal.hisabai.in/#voicelab)**
+
+Rehearsal AI lets a support agent practise a difficult Hindi/Hinglish call with an AI customer who reacts to what they say, then coaches them on their replies. VoiceLab is a blind listening test that compares two AI voices reading the same lines. This is an entry for the [Sarvam AI Year-End Hackathon](https://www.sarvam.ai/year-end-hackathon).
+
+![A finished Quick-Test: the customer has moved from frustrated to relieved after two replies](.github/images/conversation.png)
+
+## Try it in a minute
+
+1. Choose **Judge Quick-Test**. Two recorded agent replies play through the real pipeline, so no microphone is needed. The test run on the live site took about 25 seconds.
+2. Watch Rohan, the customer, move from frustrated to neutral to relieved. The page shows the probabilities behind each change and the time taken by each stage.
+3. Choose **See coaching report** for a score, the replies that earned it, a suggested reply and a next exercise.
+4. Open **VoiceLab**, listen to six short pairs and choose the voice that fits the mood better. The voice names appear after the sixth.
+
+Choose **Live conversation** to reply in your own words by voice or text. The demo has a fixed number of live attempts. If they run out, the **Scripted preview** and VoiceLab still work.
+
+| Coaching report | VoiceLab |
+| --- | --- |
+| ![Coaching report scoring 100 out of 100, with the replies that earned each point](.github/images/report.png) | ![VoiceLab asking which of two hidden voices sounds more frustrated](.github/images/voicelab.png) |
 
 ## Verified integrations
 
@@ -18,36 +35,29 @@ The browser offers a scripted preview, opt-in live conversations by voice or tex
 | Sarvam Prism (`sarvam-prism`) | Returned a probability for whether a sample agent reply acknowledged the delay. |
 | Sarvam 105B (`sarvam-105b`) | Generated a complete Hindi customer reply preserving the synthetic order ID `RH-2048`. |
 
-These checks demonstrate API access and response handling. Accuracy, latency distributions and costs still need benchmarking. The [live check script](scripts/smoke_test.py) keeps speech and transcripts in memory and uses a fixed agent reply for Prism and 105B. CI uses offline fixtures and requires no Sarvam credentials.
+The app itself uses Saaras, Prism, 105B and Bulbul Flash. Translation has a working adapter and a live check, but no screen uses it yet.
+
+**Quick-Test on the live site, 26 December 2026:** the two spoken replies took 1.6 and 1.3 seconds from upload to response, and the coaching report took 0.4 seconds. The order ID and the 5:00 deadline were transcribed correctly. This is a single run, so accuracy, typical latency and costs still need benchmarking. A real microphone reply was checked on a local copy on 25 December.
+
+The [live check script](scripts/smoke_test.py) keeps speech and transcripts in memory and uses a fixed agent reply for Prism and 105B. CI uses offline fixtures and requires no Sarvam credentials.
 
 ## The problem
 
 A customer switches between Hindi and English while asking about a delayed ₹1,499 order. Can a support agent acknowledge the frustration, confirm the order ID and offer a realistic next step without promising a refund they cannot authorise?
 
-Practising that exchange takes a partner who can react to the agent’s words. A useful simulator also needs to preserve details such as the amount and order ID as the speaker’s tone changes. **Rehearsal AI** will let learners practise the conversation. **VoiceLab** tests whether generated speech preserves those details, and asks listeners which voice fits the intended emotion.
+Practising that exchange takes a partner who can react to the agent’s words. A useful simulator also needs to preserve details such as the amount and order ID as the speaker’s tone changes. **Rehearsal AI** lets learners practise the conversation. **VoiceLab** tests whether generated speech preserves those details, and asks listeners which voice fits the intended emotion.
 
 ## Hackathon track and scope
 
-**Target track — Beta Testers (Early Access).** First verify which model, speakers, expressive controls and publication permissions are available. Bulbul Flash is the verified baseline and planned fallback. Public comparisons depend on permission to publish the relevant outputs. An unreleased voice is only ever labelled “Beta”.
+**Track: Beta Testers (Early Access).** VoiceLab compares Bulbul Flash with an unreleased voice, which is only ever labelled “Beta”. Live conversations use Bulbul Flash.
 
-**Fallback — Resolution 04 (Learn a New Skill).** If beta access is delayed or restricted by the morning of 26 December IST, focus the submission on conversation practice with Flash and transcript-based coaching. Submit under one track and report only models actually tested.
-
-The first scenario is Hindi/Hinglish customer-support de-escalation. If the core experience is stable, add a second scenario such as Kannada shopping with language hints or an Indian-English behavioural interview.
-
-## Planned judge walkthrough
-
-The goal is to complete a conversation and review the coaching report in under 60 seconds, with or without a microphone.
-
-1. Choose **Live Mic** for push-to-talk or **Judge Quick-Test** for prerecorded sample turns. Text input will also be available.
-2. Respond to the delayed-order complaint. Watch the simulated customer’s state, transition probability and response latency. A successful exchange might progress from frustrated to neutral to relieved.
-3. End the session to review transcript evidence, one improved reply and one exercise for the next attempt.
-4. Open VoiceLab to compare permitted, cached speech samples in a blind listening test.
+**What works today:** one Hindi/Hinglish customer-support scenario, by voice or text, with a coaching report and the VoiceLab comparison. More scenarios are the next step.
 
 ### Coaching rubric
 
 Each criterion earns 0–4 points from two yes/no checks worth 2 points each. Prism answers all ten checks for every reply, and 60% or more counts as yes. That cut-off has not been calibrated against human scores yet. The report quotes the replies that earned or lost the points. Order IDs and rupee amounts are also compared exactly.
 
-Sarvam 105B then rewrites one reply. The app shows the rewrite only if it keeps the case facts, passes the rule checks and fixes something the learner missed.
+Sarvam 105B then rewrites one reply. The app shows the rewrite only if it keeps the case facts, passes the rule checks and fixes something the learner missed, if there was anything to fix.
 
 | Criterion | What the reviewer looks for |
 | --- | --- |
@@ -59,20 +69,18 @@ Sarvam 105B then rewrites one reply. The app shows the rewrite only if it keeps 
 
 **Score out of 100** = (sum of the five scores / 20) × 100. For example, 16 points gives 80/100. Coaching assesses observable replies only. A transcript alone cannot establish a learner’s psychological state or phoneme-level pronunciation.
 
-## Planned architecture
+## Architecture
 
 | Component | Role |
 | --- | --- |
-| Browser and server API | Accept microphone, sample or text turns. Keep credentials on the server and enforce session limits. |
-| Saaras | Transcribe spoken turns and independently transcribe generated clips for VoiceLab. Text turns skip speech recognition. |
-| Sarvam Prism | Estimate probabilities for permitted character state changes and rubric decisions. |
-| Sarvam 105B | Generate a concise reply using the scenario facts and character state. |
-| Bulbul | Synthesise the reply using supported voice controls. Fall back to Flash when needed. |
-| Mayura / Sarvam Translate | Provide optional translation and transliteration hints for regional scenarios. |
+| Browser and server API | Accept microphone, sample or text turns. Keep credentials on the server and enforce session and spending limits. |
+| Saaras | Transcribe spoken turns, and check generated VoiceLab clips independently. Text turns skip speech recognition. |
+| Sarvam Prism | Give the probability that a reply acknowledges the problem, offers a next step, is dismissive or breaks the rules. Answer the coaching checks. |
+| Mood rules | Move the customer’s mood by at most one step per reply, using Prism’s probabilities. |
+| Sarvam 105B | Write the customer’s next line from the scenario facts and mood, and suggest one reply in the report. |
+| Bulbul Flash | Speak the customer’s line. |
 
-The browser will play the reply and show time spent at each stage. The benchmark runner will record synthesis outcomes separately so that replaying a cached clip requires no new synthesis call.
-
-## VoiceLab evaluation plan
+## VoiceLab results
 
 The first version uses [16 synthetic lines](benchmarks/datasets/voicelab.json) with amounts, order IDs, dates, a code and a mood change. In the first round, both voices read ten lines with the same speaker and default settings. In the mood round, they read six short frustrated or relieved lines, each using its own most expressive setting. Saaras transcribes every clip, and the [runner](benchmarks/runners/voicelab.py) counts changed words and lost details. Listeners then vote without knowing which voice is which. Names and vote totals stay hidden until they finish the mood round.
 
@@ -80,7 +88,7 @@ The first version uses [16 synthetic lines](benchmarks/datasets/voicelab.json) w
 
 **Mood round:** 6 Flash and 6 Beta clips, with no failed requests. All 4 details survived in both voices, with no changed words.
 
-**Listener results:** 10 listeners, one browser each, cast 42 votes by 26 December 2026. The team’s own votes and an earlier pilot are excluded. A listener leans towards a voice if they chose it more often than the other on the four frustrated lines.
+**Listener results:** 10 listeners, one browser each, cast 42 votes by 26 December 2026. The builder’s own votes and an earlier pilot are excluded. A listener leans towards a voice if they chose it more often than the other on the four frustrated lines.
 
 | Frustrated lines | Leaned Beta | Leaned Flash | No lean | Two-sided sign test |
 | --- | --- | --- | --- | --- |
@@ -142,7 +150,7 @@ Use `POST /api/sessions` to start and `GET /api/sessions/{id}` to resume with th
 | --- | --- |
 | [apps/web](apps/web) | Next.js, React and Tailwind interface with same-origin API forwarding |
 | [apps/api](apps/api) | FastAPI health, scenario and live session routes |
-| [packages](packages) | Shared Python contracts, scenario loader, Sarvam adapters and planned engine packages |
+| [packages](packages) | Shared Python contracts, scenario loader, Sarvam adapters, and the mood, voice and evaluation engines |
 | [scenarios](scenarios) | Scripted conversations and JSON Schema |
 | [benchmarks](benchmarks) | VoiceLab test lines and the runner that records and scores them |
 | [tests](tests) | Unit, integration and browser checks |
@@ -150,14 +158,9 @@ Use `POST /api/sessions` to start and `GET /api/sessions/{id}` to resume with th
 
 See the [contribution guidance](CONTRIBUTING.md) and [security policy](SECURITY.md).
 
-## Team and contributors
+## Team
 
-Team registration and contributor credits are pending. The proposed division of work covers two areas.
-
-- **Voice and evaluation** — Sarvam integrations, character state, scoring, credit limits and VoiceLab benchmarks.
-- **App and demo** — Conversation interface, scenarios, blind voting, deployment and demo recording.
-
-Add confirmed teammate names, roles and profile links before submission.
+**[Hitesh Kumar](https://github.com/erhiteshkumar)** — sole builder: product, voice pipeline, coaching, VoiceLab, interface and deployment.
 
 ## Security, privacy and beta confidentiality
 
