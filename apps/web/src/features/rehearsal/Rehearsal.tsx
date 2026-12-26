@@ -4,13 +4,14 @@ import { useEffect, useState } from "react";
 import scenario from "../../../../../scenarios/customer-support/delayed-order.json";
 import logo from "../../app/icon.svg";
 import Interview from "./Interview";
+import { limitFrom, limitMessage, type Limit } from "./limits";
 import Live, { TURNS_URL } from "./Live";
 import Preview from "./Preview";
 import VoiceLab from "./VoiceLab";
 import { Icon, primary, secondary } from "./ui";
 
 type Mode = "preview" | "quick" | "live" | "interview" | "voicelab";
-type Availability = { live: boolean; samples: number };
+type Availability = { live: boolean; samples: number; limit?: Limit };
 
 const UNAVAILABLE: Availability = { live: false, samples: 0 };
 
@@ -25,16 +26,28 @@ export default function Rehearsal() {
     if (linked === "voicelab" || linked === "interview") setMode(linked);
   }, []);
 
+  const [checks, setChecks] = useState(0);
   useEffect(() => {
     const controller = new AbortController();
     fetch(TURNS_URL, { signal: controller.signal })
       .then((response) => (response.ok ? response.json() : { available: false, samples: 0 }))
-      .then((data) => setAvailable({ live: data.available === true, samples: Number(data.samples) || 0 }))
+      .then((data) => setAvailable({
+        live: data.available === true, samples: Number(data.samples) || 0,
+        limit: limitFrom(data.retry_after, data.used_up === true),
+      }))
       .catch(() => {
         if (!controller.signal.aborted) setAvailable(UNAVAILABLE);
       });
     return () => controller.abort();
-  }, []);
+  }, [checks]);
+
+  // Unlock live practice when the hourly limit clears, without a reload.
+  const reopens = available?.limit?.reopens;
+  useEffect(() => {
+    if (!reopens) return;
+    const timer = setTimeout(() => setChecks((count) => count + 1), Math.max(reopens.getTime() - Date.now(), 0) + 1000);
+    return () => clearTimeout(timer);
+  }, [reopens]);
 
   const modes: { id: Mode; label: string; disabled: boolean }[] = [
     { id: "preview", label: "Scripted preview", disabled: false },
@@ -65,7 +78,7 @@ export default function Rehearsal() {
       </header>
       <main className="mx-auto max-w-7xl px-4 pb-16 sm:px-6">
         {available && !available.live && (
-          <p className="mt-3 text-sm text-muted sm:text-right">Live conversation is turned off right now.</p>
+          <p className="mt-3 text-sm text-muted sm:text-right">{limitMessage(available.limit ?? {})}</p>
         )}
         {available?.live && !available.samples && (
           <p className="mt-3 text-sm text-muted sm:text-right">Judge Quick-Test needs its sample recordings.</p>

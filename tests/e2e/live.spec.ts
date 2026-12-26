@@ -43,7 +43,7 @@ function wav(seconds = 0.2) {
 // Chrome's fake microphone plays beeps, so recording works without real hardware.
 test.use({ launchOptions: { args: ["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream"] } });
 
-type Reply = { status?: number; json: unknown };
+type Reply = { status?: number; json: unknown; headers?: Record<string, string> };
 
 async function openLive(page: Page, replies: Reply[], mode = "Live conversation", opening: Reply = { status: 502, json: {} }) {
   const sent: any[] = [];
@@ -273,11 +273,34 @@ test("resumes server history after switching modes", async ({ page }) => {
 test("offers scripted practice after the live budget runs out", async ({ page }) => {
   const sent = await openLive(page, [{ status: 429, json: { detail: "Limit reached" } }]);
   await reply(page, "Sorry");
-  await expect(page.getByRole("main").getByRole("alert")).toContainText("Scripted preview");
+  await expect(page.getByRole("main").getByRole("alert")).toContainText("used up. It does not reset by itself. Switch to Scripted preview");
   await expect(page.getByRole("button", { name: "Send reply" })).toHaveCount(0);
   await page.getByRole("button", { name: "Open Scripted preview" }).click();
   await expect(page.getByRole("button", { name: /Use sample reply/ })).toBeEnabled();
   expect(sent).toHaveLength(1);
+});
+
+test("shows when the hourly limit resets, then lets the learner continue", async ({ page }) => {
+  await page.clock.install({ time: new Date(2026, 11, 27, 15, 0, 30) });
+  await openLive(page, [{ status: 429, headers: { "Retry-After": "2400" }, json: {} }, { json: turn() }]);
+  await reply(page, "Sorry");
+  await expect(page.getByRole("main").getByRole("alert")).toContainText(/It opens again at 3:41\sPM\./);
+  await page.clock.fastForward("40:02");
+  await expect(page.getByRole("main").getByRole("alert")).toHaveCount(0);
+  await page.getByRole("button", { name: "Send reply" }).click();
+  await expect(page.getByRole("status")).toHaveText("Rohan · Neutral");
+});
+
+test("unlocks live practice when the hourly limit clears", async ({ page }) => {
+  await page.clock.install({ time: new Date(2026, 11, 27, 15, 0, 0) });
+  let available = false;
+  await page.route(TURNS, (route) => route.fulfill({ json: { available, samples: 2, retry_after: available ? null : 600, used_up: false } }));
+  await page.goto("/");
+  await expect(page.getByText(/It opens again at 3:1[01]\sPM\./)).toBeVisible();
+  await expect(page.getByRole("button", { name: "Live conversation" })).toBeDisabled();
+  available = true;
+  await page.clock.fastForward("11:00");
+  await expect(page.getByRole("button", { name: "Live conversation" })).toBeEnabled();
 });
 
 test("records, converts and sends a spoken reply", async ({ page }) => {

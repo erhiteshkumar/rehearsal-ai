@@ -2,6 +2,7 @@ import base64
 import hashlib
 import json
 import logging
+import math
 import os
 import secrets
 from collections.abc import Iterator, Sequence
@@ -44,6 +45,8 @@ class TurnRequest(BaseModel):
 class Availability(BaseModel):
     available: bool
     samples: int
+    retry_after: int | None = None  # Seconds until the hourly limit frees a place.
+    used_up: bool = False  # The total limit is reached. It does not reset by itself.
 
 
 class Speech(BaseModel):
@@ -160,16 +163,13 @@ def sample_clip(number: int) -> FileResponse:
 
 @router.get("/scenarios/delayed-order/turns")
 def live_availability(owner: Owner) -> Availability:
-    return Availability(available=_can_start(owner), samples=len(sample_clips()))
-
-
-def _can_start(owner: sessions.Client) -> bool:
-    limits = sessions.Limits.configured()
+    samples, limits = len(sample_clips()), sessions.Limits.configured()
     if not api_key() or not limits.enabled:
-        return False
+        return Availability(available=False, samples=samples)
     with sessions.transaction() as (db, _):
-        return (not sessions.blocked(db, owner, limits)
-                and not sessions.blocked(db, owner, limits, "start"))
+        wait = sessions.wait_seconds(db, owner, limits, "turn", "start")
+    return Availability(available=not wait, samples=samples, used_up=wait == math.inf,
+                        retry_after=math.ceil(wait) if 0 < wait < math.inf else None)
 
 
 @router.post("/sessions", status_code=201)

@@ -532,7 +532,7 @@ def test_samples_need_every_clip(browser, monkeypatch, tmp_path):
     samples = "/api/scenarios/delayed-order/samples/"
 
     (folder / "samples/delayed-order-1.wav").write_bytes(recording())
-    assert browser.request("GET", URL).json() == {"available": True, "samples": 0}
+    assert browser.request("GET", URL).json() == {"available": True, "samples": 0, "retry_after": None, "used_up": False}
     assert browser.request("GET", samples + "1").status_code == 404
 
     (folder / "samples/delayed-order-2.wav").write_bytes(recording(2))
@@ -676,3 +676,28 @@ def test_the_customer_holds_the_order_id_until_the_agent_starts_to_help(browser,
     sarvam.scores["helps"] = 0.9
     browser.post(body(version=1, reply="Order ID?"))
     assert "RH-2048" in rules(sarvam)
+
+
+def test_limits_say_when_they_reset(browser, monkeypatch):
+    monkeypatch.setenv("LIVE_CLIENT_HOURLY", "2")
+    start = sessions.time.time()
+    for version, minutes in enumerate((0, 10)):
+        monkeypatch.setattr(sessions.time, "time", lambda: start + minutes * 60)
+        assert browser.post(body(version=version)).status_code == 200
+    monkeypatch.setattr(sessions.time, "time", lambda: start + 20 * 60)
+    refused = browser.post(body(version=2))
+    # The first reply leaves the rolling hour 40 minutes from now.
+    assert (refused.status_code, refused.headers["retry-after"]) == (429, "2400")
+    status = browser.request("GET", URL).json()
+    assert (status["available"], status["retry_after"], status["used_up"]) == (False, 2400, False)
+    monkeypatch.setattr(sessions.time, "time", lambda: start + 3600)
+    assert browser.request("GET", URL).json()["available"]
+
+
+def test_the_total_limit_has_no_reset_time(browser, monkeypatch):
+    monkeypatch.setenv("LIVE_TURN_LIMIT", "1")
+    browser.post(body())
+    refused = browser.post(body(version=1))
+    assert refused.status_code == 429 and "retry-after" not in refused.headers
+    status = browser.request("GET", URL).json()
+    assert (status["available"], status["retry_after"], status["used_up"]) == (False, None, True)

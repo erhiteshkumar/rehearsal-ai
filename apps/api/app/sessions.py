@@ -1,5 +1,6 @@
 """Single-host session storage. No database transaction spans a provider call."""
 import json
+import math
 import os
 import sqlite3
 import time
@@ -103,24 +104,35 @@ def transaction():
         raise HTTPException(503, "Session storage unavailable.") from exc
 
 
-def blocked(db, client: Client, limits: Limits, kind="turn") -> bool:
+def wait_seconds(db, client: Client, limits: Limits, *kinds) -> float:
+    """Seconds until this client may continue: 0 for now, infinity if the total limit is used up."""
     usage = db.execute("SELECT * FROM usage").fetchone()
     if usage["attempts"] >= limits.turns or usage["reserved"] + limits.reserve > limits.budget:
-        return True
-    counts = db.execute(
-        "SELECT total(owner=?), total(peer=?) FROM events WHERE kind=?",
-        (client.owner, client.peer, kind),
-    ).fetchone()
-    # Allow a few abandoned starts without consuming billable capacity.
-    factor = 2 if kind == "start" else 1
-    return counts[0] >= factor * limits.hourly or counts[1] >= factor * limits.peer_hourly
+        return math.inf
+    now, wait = time.time(), 0.0
+    for kind in kinds:
+        # Allow a few abandoned starts without consuming billable capacity.
+        factor = 2 if kind == "start" else 1
+        for column, value, hourly in (("owner", client.owner, limits.hourly), ("peer", client.peer, limits.peer_hourly)):
+            # The hour is rolling, so a place opens when the event that filled the limit expires.
+            event = db.execute(f"SELECT at FROM events WHERE kind=? AND {column}=? ORDER BY at DESC LIMIT 1 OFFSET ?",
+                               (kind, value, factor * hourly - 1)).fetchone()
+            if event:
+                wait = max(wait, event["at"] + HOUR - now)
+    return wait
+
+
+def check_limits(db, client: Client, limits: Limits, *kinds, advice="Use the scripted preview.") -> None:
+    wait = wait_seconds(db, client, limits, *kinds)
+    if wait:
+        headers = {"Retry-After": str(math.ceil(wait))} if wait < math.inf else None
+        raise HTTPException(429, f"Live usage limit reached. {advice}", headers=headers)
 
 
 def start(client: Client, limits: Limits, opening, scenario=None):
     """`scenario` holds a personal interview as JSON. Without it, the session uses the delayed order."""
     with transaction() as (db, now):
-        if blocked(db, client, limits) or blocked(db, client, limits, "start"):
-            raise HTTPException(429, "Live usage limit reached. Use the scripted preview.")
+        check_limits(db, client, limits, "turn", "start")
         sid = str(uuid4())
         history = [{"speaker": "customer", "text": opening.speech}]
         db.execute("INSERT INTO sessions(id,owner,created,history,mood,scenario) VALUES (?,?,?,?,?,?)",
@@ -168,8 +180,7 @@ def _lease(db, now: float, sid: str, client: Client, limits: Limits) -> str:
     )
     if not changed.rowcount:
         raise HTTPException(409, "This session is already being processed.")
-    if blocked(db, client, limits):
-        raise HTTPException(429, "Live usage limit reached. Use the scripted preview.")
+    check_limits(db, client, limits, "turn")
     db.execute("UPDATE usage SET attempts=attempts+1, reserved=reserved+?", (limits.reserve,))
     db.execute("INSERT INTO events VALUES (?,?,?,'turn')", (now, client.owner, client.peer))
     return lease
@@ -217,8 +228,7 @@ MAX_SETUP_CALLS = 6  # Billable steps after the upload, such as reading the job 
 def start_interview(client: Client, limits: Limits, body: dict) -> str:
     """Store a new interview and count its upload as one live attempt."""
     with transaction() as (db, now):
-        if blocked(db, client, limits):
-            raise HTTPException(429, "Live usage limit reached. Try the sample resume.")
+        check_limits(db, client, limits, "turn", advice="Try the sample resume.")
         db.execute("UPDATE usage SET attempts=attempts+1, reserved=reserved+?", (limits.reserve,))
         db.execute("INSERT INTO events VALUES (?,?,?,'turn')", (now, client.owner, client.peer))
         iid = str(uuid4())

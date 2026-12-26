@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import Details, { type Draft, type Job, type Resume } from "./Details";
+import { limitMessage, readLimit } from "./limits";
 import Live, { INTERVIEW_KEY } from "./Live";
 import { card, ErrorMessage, Icon, primary, ScoreRing, secondary, type IconName } from "./ui";
 
@@ -49,6 +50,7 @@ async function call(path: string, init?: RequestInit): Promise<Data> {
   const data = await response.json().catch(() => null);
   if (response.status === 404) sessionStorage.removeItem(SAVED);
   if (!response.ok || !data) {
+    if (response.status === 429 && response.headers.has("retry-after")) throw new Error(`${limitMessage(readLimit(response))} Try the sample resume.`);
     throw new Error(typeof data?.detail === "string" ? data.detail : "Something went wrong. Try again.");
   }
   return data;

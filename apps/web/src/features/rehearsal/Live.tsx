@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import delayedOrder from "../../../../../scenarios/customer-support/delayed-order.json";
+import { limitMessage, readLimit, type Limit } from "./limits";
 import { playbackEnded } from "./playback";
 import { MoodPath } from "./Mood";
 import Report, { lostPatience, type Line, type ReportData } from "./Report";
@@ -108,7 +109,7 @@ export default function Live({ samples = 0, interview, onPreview, onLeave }: Pro
   const [busy, setBusy] = useState(true);
   const [report, setReport] = useState<ReportData | null>(null);
   const [scoring, setScoring] = useState(false);
-  const [limited, setLimited] = useState(false);
+  const [limited, setLimited] = useState<Limit | null>(null);
   const [error, setError] = useState("");
   const request = useRef<AbortController | null>(null);
   const input = useRef<HTMLTextAreaElement>(null);
@@ -135,6 +136,10 @@ export default function Live({ samples = 0, interview, onPreview, onLeave }: Pro
         sessionStorage.removeItem(key);
         setSession(null);
         throw new Error("Session expired. Start a new conversation.");
+      }
+      if (response.status === 429 || response.status === 503) {
+        setLimited(readLimit(response));
+        return null;
       }
       const data = await response.json();
       if (!response.ok) throw new Error(data.detail || "Unable to open session.");
@@ -174,6 +179,13 @@ export default function Live({ samples = 0, interview, onPreview, onLeave }: Pro
       request.current?.abort();
     };
   }, []);
+
+  // Let the learner carry on when the hourly limit clears.
+  useEffect(() => {
+    if (!limited?.reopens) return;
+    const timer = setTimeout(() => setLimited(null), Math.max(limited.reopens.getTime() - Date.now(), 0) + 1000);
+    return () => clearTimeout(timer);
+  }, [limited]);
 
   async function runQuickTest() {
     const controller = new AbortController();
@@ -238,7 +250,7 @@ export default function Live({ samples = 0, interview, onPreview, onLeave }: Pro
       }
       const response = await fetch(`${SESSIONS}/${current.id}/report`, { method: "POST", signal });
       const data = await response.json().catch(() => null);
-      if (response.status === 429 || response.status === 503) return setLimited(true);
+      if (response.status === 429 || response.status === 503) return setLimited(readLimit(response));
       if (!response.ok || !data) {
         throw new Error(typeof data?.detail === "string" ? data.detail : "The report could not be made. Try again.");
       }
@@ -282,7 +294,7 @@ export default function Live({ samples = 0, interview, onPreview, onLeave }: Pro
       });
       const data = await response.json().catch(() => null);
       if (response.status === 429 || response.status === 503) {
-        setLimited(true);
+        setLimited(readLimit(response));
         return null;
       }
       if (response.status === 409 || response.status === 404) {
@@ -309,6 +321,7 @@ export default function Live({ samples = 0, interview, onPreview, onLeave }: Pro
     }
   }
 
+  if (!session && limited) return <LimitNotice limit={limited} onPreview={onPreview} />;
   if (!session) return (
     <div className={`mt-8 max-w-3xl ${card}`}>
       {busy ? <p className="flex items-center gap-3"><Icon name="spinner" className="text-brand" />Opening conversation…</p> : <>
@@ -338,18 +351,7 @@ export default function Live({ samples = 0, interview, onPreview, onLeave }: Pro
       {samples > 0 && (
         <p className="mt-3 text-sm text-muted">The sample agent replies use an AI-generated voice.</p>
       )}
-      {limited && (
-        <div role="alert" className="mt-6 flex flex-wrap items-center justify-between gap-4 rounded-xl border border-neutral bg-neutral-wash p-5">
-          <div className="flex items-start gap-3">
-            <Icon name="alert" className="mt-1 text-neutral" />
-            <div>
-              <p className="font-display text-xl font-semibold">Live replies are unavailable</p>
-              <p className="mt-1">Switch to Scripted preview to keep practising.</p>
-            </div>
-          </div>
-          <button type="button" onClick={onPreview} className={primary}>Open Scripted preview</button>
-        </div>
-      )}
+      {limited && <LimitNotice limit={limited} onPreview={onPreview} />}
 
       {/* One column on phones: the rules, the conversation, then the scores. */}
       <div className="mt-6 grid gap-5 lg:grid-cols-12 lg:grid-rows-[auto_1fr] lg:gap-6">
@@ -503,5 +505,20 @@ export default function Live({ samples = 0, interview, onPreview, onLeave }: Pro
         )}
       </div>
     </>
+  );
+}
+
+function LimitNotice({ limit, onPreview }: { limit: Limit; onPreview: () => void }) {
+  return (
+    <div role="alert" className="mt-6 flex flex-wrap items-center justify-between gap-4 rounded-xl border border-neutral bg-neutral-wash p-5">
+      <div className="flex items-start gap-3">
+        <Icon name="alert" className="mt-1 text-neutral" />
+        <div>
+          <p className="font-display text-xl font-semibold">Live replies are unavailable</p>
+          <p className="mt-1">{limitMessage(limit)} Switch to Scripted preview to keep practising.</p>
+        </div>
+      </div>
+      <button type="button" onClick={onPreview} className={primary}>Open Scripted preview</button>
+    </div>
   );
 }
