@@ -70,6 +70,7 @@ def sarvam(monkeypatch, tmp_path):
             yield fake_client
 
     monkeypatch.setitem(app.dependency_overrides, turns.get_client, client)
+    monkeypatch.setattr(turns, "OPENINGS", {})
     return fake
 
 
@@ -556,3 +557,36 @@ def test_wrong_ids_are_not_corrected(browser, sarvam, wrong):
     assert data["history"][1]["text"] == f"{wrong} मिल गया।"
     sarvam.answer = f"हाँ, {wrong} है।"
     assert speak(browser, recording(), version=1).status_code == 502
+
+
+def usage():
+    with sessions.transaction() as (db, _):
+        return tuple(db.execute("SELECT attempts, reserved FROM usage").fetchone())
+
+
+def test_customer_opening_is_paid_for_once(browser, sarvam):
+    first = browser.request("POST", browser.url + "/opening")
+    assert base64.b64decode(first.json()["audio_base64"]) == WAV
+    assert sarvam.requests["/text-to-speech"]["text"] == OPENING
+    assert usage() == (0, 100)
+    sarvam.requests.clear()
+    other = Browser()
+    other.start()
+    assert other.request("POST", other.url + "/opening").json() == first.json()
+    assert sarvam.requests == {} and usage() == (0, 100)
+
+
+def test_failed_opening_keeps_the_conversation(browser, sarvam):
+    sarvam.failures["/text-to-speech"] = 500
+    response = browser.request("POST", browser.url + "/opening")
+    assert response.status_code == 502 and "private" not in response.text
+    assert browser.request("POST", browser.url + "/opening").status_code == 409  # One paid try per session.
+    sarvam.failures.clear()
+    assert browser.post({"version": 0, "reply": "Sorry"}).status_code == 200
+
+
+def test_opening_respects_owner_and_budget(browser, sarvam, monkeypatch):
+    assert Browser().request("POST", browser.url + "/opening").status_code == 404
+    monkeypatch.setenv("LIVE_BUDGET_MILLICREDITS", "99")
+    assert browser.request("POST", browser.url + "/opening").status_code == 429
+    assert sarvam.requests == {}

@@ -25,13 +25,15 @@ type Session = {
   scenario?: typeof delayedOrder | null; // Set only for a personal interview.
 };
 
+type Speech = { audio_base64: string; media_type: string; model: string; is_fallback: boolean };
+
 type TurnResult = Session & {
   text: string;
   previous_mood: string;
   reason: string;
   probabilities: Record<string, number>;
   threshold: number;
-  speech: { audio_base64: string; media_type: string; model: string; is_fallback: boolean } | null;
+  speech: Speech | null;
   timings_ms: Record<string, number>;
 };
 
@@ -80,6 +82,7 @@ async function play(clip: Blob, signal: AbortSignal) {
   URL.revokeObjectURL(url);
 }
 
+const voiceLabel = (speech: Speech) => `AI-generated voice · ${speech.model}${speech.is_fallback ? " (fallback)" : ""}`;
 const seconds = (ms: number) => `${(ms / 1000).toFixed(1)} s`;
 
 type Props = {
@@ -98,6 +101,7 @@ export default function Live({ samples = 0, interview, onPreview, onLeave }: Pro
 
   const [session, setSession] = useState<Session | null>(null);
   const [result, setResult] = useState<TurnResult | null>(null);
+  const [opening, setOpening] = useState<Speech | null>(null);
   const [totalMs, setTotalMs] = useState(0);
   const [reply, setReply] = useState("");
   const [busy, setBusy] = useState(true);
@@ -108,6 +112,7 @@ export default function Live({ samples = 0, interview, onPreview, onLeave }: Pro
   const request = useRef<AbortController | null>(null);
   const input = useRef<HTMLTextAreaElement>(null);
   const voice = useRef<HTMLAudioElement>(null);
+  const openingLoaded = useRef<Promise<void> | null>(null);
   const quickTest = useRef<AbortController | null>(null);
   const [progress, setProgress] = useState<Progress | null>(null);
   const [consent, setConsent] = useState(false);
@@ -138,6 +143,9 @@ export default function Live({ samples = 0, interview, onPreview, onLeave }: Pro
       setResult(null);
       setReport(null);
       setReply("");
+      setOpening(null);
+      // The learner can reply before this arrives. Only the Quick-Test waits for it.
+      if (!id) openingLoaded.current = speakOpening(data.id, controller.signal);
       return data;
     } catch (cause) {
       if (!controller.signal.aborted) {
@@ -147,6 +155,15 @@ export default function Live({ samples = 0, interview, onPreview, onLeave }: Pro
     } finally {
       if (!controller.signal.aborted) setBusy(false);
     }
+  }
+
+  /** The first line is always on screen, so a missing voice is not an error. */
+  async function speakOpening(id: string, signal: AbortSignal) {
+    try {
+      const response = await fetch(`${SESSIONS}/${id}/opening`, { method: "POST", signal });
+      const speech = response.ok ? await response.json() : null;
+      if (speech && !signal.aborted) setOpening(speech);
+    } catch { /* Keep the text. */ }
   }
 
   useEffect(() => {
@@ -165,6 +182,16 @@ export default function Live({ samples = 0, interview, onPreview, onLeave }: Pro
     setProgress({ text: "Starting…", step: 0 });
     let current = await openSession(null);
     try {
+      if (current) {
+        await openingLoaded.current;
+        // Let React render the audio player before listening to it.
+        await new Promise((resolve) => setTimeout(resolve, 50));
+        if (voice.current) {
+          setProgress({ text: `${delayedOrder.persona.name} is speaking`, step: 0 });
+          await playbackEnded(voice.current, signal);
+        }
+        if (signal.aborted) return;
+      }
       for (let number = 1; current && !current.finished && number <= samples; number += 1) {
         const response = await fetch(`${SAMPLES_URL}/${number}`, { signal });
         if (!response.ok) throw new Error("A sample recording is missing.");
@@ -240,6 +267,7 @@ export default function Live({ samples = 0, interview, onPreview, onLeave }: Pro
     const spoken = typeof message !== "string";
     const url = `${SESSIONS}/${current.id}/turns`;
     const controller = new AbortController();
+    request.current?.abort(); // Stop waiting for the opening.
     request.current = controller;
     setBusy(true);
     setError("");
@@ -362,6 +390,14 @@ export default function Live({ samples = 0, interview, onPreview, onLeave }: Pro
             ))}
           </ol>
 
+          {!result && opening && (
+            <div className={`mt-4 ${card}`}>
+              <audio ref={voice} controls autoPlay={!recorder.recording} aria-label={`${persona.name}'s first line, AI-generated voice`} className="w-full"
+                src={`data:${opening.media_type};base64,${opening.audio_base64}`} />
+              <p className="mt-2 text-sm text-muted">{voiceLabel(opening)}</p>
+            </div>
+          )}
+
           {result && (
             <div className={`mt-4 ${card}`}>
               {result.speech ? (
@@ -371,7 +407,7 @@ export default function Live({ samples = 0, interview, onPreview, onLeave }: Pro
                 <p className="flex items-center gap-2"><Icon name="muted" />Audio is unavailable for this reply.</p>
               )}
               <p className="mt-2 text-sm text-muted tabular-nums">
-                {result.speech && `AI-generated voice · ${result.speech.model}${result.speech.is_fallback ? " (fallback)" : ""} · `}
+                {result.speech && `${voiceLabel(result.speech)} · `}
                 {STAGES.filter(([stage]) => stage in result.timings_ms)
                   .map(([stage, label]) => `${label} ${seconds(result.timings_ms[stage])}`).join(" · ")}
                 {` · Total ${seconds(totalMs)}`}

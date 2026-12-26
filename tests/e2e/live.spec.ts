@@ -45,8 +45,9 @@ test.use({ launchOptions: { args: ["--use-fake-device-for-media-stream", "--use-
 
 type Reply = { status?: number; json: unknown };
 
-async function openLive(page: Page, replies: Reply[], mode = "Live conversation") {
+async function openLive(page: Page, replies: Reply[], mode = "Live conversation", opening: Reply = { status: 502, json: {} }) {
   const sent: any[] = [];
+  await page.route(/\/api\/sessions\/\d+\/opening/, (route) => route.fulfill(opening));
   await page.route(TURNS, (route) => route.fulfill({ json: { available: true, samples: 2 } }));
   let id = 0;
   let state: any;
@@ -315,6 +316,32 @@ test("runs the Quick-Test to relief in one click", async ({ page }) => {
   await expect(page.getByText("The sample agent replies use an AI-generated voice.")).toBeVisible();
   expect(sent.map((body) => [body.type, body.version])).toEqual([["audio/wav", 0], ["audio/wav", 1]]);
   expect(sent[0].audio.equals(wav())).toBe(true);
+});
+
+test("speaks the opening line until the learner replies", async ({ page }) => {
+  await openLive(page, [{ json: turn() }], "Live conversation", { json: clipReply });
+  const opening = page.getByLabel("Rohan's first line, AI-generated voice");
+  await expect(opening).toBeVisible();
+  await reply(page, "Sorry");
+  await expect(page.getByLabel("Rohan's reply, AI-generated voice")).toBeVisible();
+  await expect(opening).toHaveCount(0);
+});
+
+test("the learner can reply when the opening has no voice", async ({ page }) => {
+  const sent = await openLive(page, [{ json: turn() }]);
+  await expect(page.getByRole("log")).toContainText(turns[0].speech);
+  await expect(page.locator("audio")).toHaveCount(0);
+  await expect(page.locator("main").getByRole("alert")).toHaveCount(0);
+  await reply(page, "Sorry");
+  await expect(page.getByRole("status")).toHaveText("Rohan · Neutral");
+  expect(sent).toHaveLength(1);
+});
+
+test("the Quick-Test plays the opening before the first sample", async ({ page }) => {
+  await page.route("**/samples/*", (route) => route.fulfill({ body: wav(5), contentType: "audio/wav" }));
+  await openLive(page, [{ json: turn() }], "Judge Quick-Test", { json: { ...speech, audio_base64: wav(1).toString("base64") } });
+  await expect(page.getByTestId("quick-progress")).toHaveText("Rohan is speaking");
+  await expect(page.getByTestId("quick-progress")).toHaveText("Playing sample reply 1 of 2");
 });
 
 test("a learner can take over from the Quick-Test", async ({ page }) => {

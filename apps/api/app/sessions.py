@@ -54,7 +54,7 @@ CREATE TABLE IF NOT EXISTS sessions (
     id TEXT PRIMARY KEY, owner TEXT NOT NULL, created REAL NOT NULL,
     history TEXT NOT NULL, mood TEXT NOT NULL, version INTEGER DEFAULT 0,
     finished INTEGER DEFAULT 0, lease TEXT, busy_until REAL DEFAULT 0,
-    scenario TEXT
+    scenario TEXT, opened INTEGER DEFAULT 0
 );
 CREATE TABLE IF NOT EXISTS interviews (
     id TEXT PRIMARY KEY, owner TEXT NOT NULL, created REAL NOT NULL,
@@ -83,9 +83,11 @@ def transaction():
         with closing(sqlite3.connect(path, timeout=5)) as db:
             db.row_factory = sqlite3.Row
             db.executescript(_SCHEMA)
-            # Databases created before interviews lack this column.
-            if "scenario" not in {row["name"] for row in db.execute("PRAGMA table_info(sessions)")}:
-                db.execute("ALTER TABLE sessions ADD COLUMN scenario TEXT")
+            # Older databases lack these columns.
+            columns = {row["name"] for row in db.execute("PRAGMA table_info(sessions)")}
+            for name, kind in (("scenario", "TEXT"), ("opened", "INTEGER DEFAULT 0")):
+                if name not in columns:
+                    db.execute(f"ALTER TABLE sessions ADD COLUMN {name} {kind}")
             # Expiry must commit even when a subsequent read returns 404.
             with db:
                 now = time.time()
@@ -170,6 +172,17 @@ def _lease(db, now: float, sid: str, client: Client, limits: Limits) -> str:
     db.execute("UPDATE usage SET attempts=attempts+1, reserved=reserved+?", (limits.reserve,))
     db.execute("INSERT INTO events VALUES (?,?,?,'turn')", (now, client.owner, client.peer))
     return lease
+
+
+def reserve_opening(sid: str, client: Client, limits: Limits) -> None:
+    """Allow one paid opening per session. It uses budget, but not one of the learner's attempts."""
+    with transaction() as (db, _):
+        read(db, sid, client)
+        if db.execute("SELECT reserved FROM usage").fetchone()[0] + limits.reserve > limits.budget:
+            raise HTTPException(429, "Live usage limit reached.")
+        if not db.execute("UPDATE sessions SET opened=1 WHERE id=? AND opened=0 AND version=0 AND finished=0", (sid,)).rowcount:
+            raise HTTPException(409, "The opening has already been spoken.")
+        db.execute("UPDATE usage SET reserved=reserved+?", (limits.reserve,))
 
 
 def release(sid: str, lease: str, completed=None, report=None):

@@ -17,9 +17,10 @@ from evaluation_engine.resume import spoken_gaps
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, TypeAdapter
+from sarvam_adapters.speech import SpeechClip, synthesize
 from sarvam_adapters.translate import SarvamError
 from sarvam_adapters.turn import NoSpeechError
-from voice_engine import Line, run_turn
+from voice_engine import LIVE_FLASH, Line, run_turn
 
 from app import sessions
 from app.audio import recorded_wav
@@ -30,6 +31,7 @@ logger = logging.getLogger(__name__)
 SPEAKERS = {"hi-IN": "shubh_hi_customer", "en-IN": "zarina_en_conversation"}
 COOKIE = "rehearsal_client"
 REPORT = TypeAdapter(Report)
+OPENINGS: dict[str, SpeechClip] = {}  # Openings that are the same for everyone, so they are paid for once.
 
 
 class TurnRequest(BaseModel):
@@ -48,6 +50,10 @@ class Speech(BaseModel):
     media_type: Literal["audio/wav"] = "audio/wav"
     model: str
     is_fallback: bool
+
+    @classmethod
+    def of(cls, clip: SpeechClip) -> "Speech":
+        return cls(audio_base64=base64.b64encode(clip.audio).decode(), model=clip.model, is_fallback=clip.is_fallback)
 
 
 class Session(BaseModel):
@@ -146,6 +152,29 @@ def get_session(sid: UUID, owner: Owner) -> Session:
         return Session(**sessions.read(db, str(sid), owner))
 
 
+@router.post("/sessions/{sid}/opening")
+def speak_opening(sid: UUID, owner: Owner, client: Annotated[httpx.Client, Depends(get_client)]) -> Speech:
+    """Speak the character's first line."""
+    limits = enabled_limits()
+    with sessions.transaction() as (db, _):
+        state = sessions.read(db, str(sid), owner)
+    text = state["history"][0]["text"]
+    clip = OPENINGS.get(text)
+    if not clip:
+        sessions.reserve_opening(str(sid), owner, limits)
+        language = session_scenario(state).language
+        try:
+            clip = synthesize(text, api_key(), client=client, speaker=SPEAKERS[language], language_code=language,
+                              mood=state["mood"], models=(LIVE_FLASH,))
+        except SarvamError as error:
+            logger.warning("Opening has no audio: %s", error)
+            raise HTTPException(502, "The opening could not be spoken.") from None
+        # A personal interview's opening quotes the learner's details, so never keep it.
+        if not state["scenario"]:
+            OPENINGS[text] = clip
+    return Speech.of(clip)
+
+
 @router.post("/sessions/{sid}/finish")
 def finish_session(sid: UUID, owner: Owner) -> Session:
     return Session(**sessions.finish(str(sid), owner))
@@ -207,10 +236,7 @@ def _take_turn(sid: UUID, version: int, reply: str | bytes, owner: sessions.Clie
             history=[*history, Line("agent", turn.reply), Line("customer", turn.text)],
             previous_mood=turn.change.previous, mood=turn.change.mood,
             reason=turn.change.reason, probabilities=turn.probabilities,
-            speech=turn.clip and Speech(
-                audio_base64=base64.b64encode(turn.clip.audio).decode(),
-                model=turn.clip.model, is_fallback=turn.clip.is_fallback,
-            ),
+            speech=turn.clip and Speech.of(turn.clip),
             timings_ms=turn.timings_ms,
             finished=last or (scenario.playbook.replies is None and turn.change.mood == "Relieved"),
             scenario=state["scenario"],

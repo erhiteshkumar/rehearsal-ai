@@ -14,7 +14,7 @@ Rehearsal AI lets a support agent practise a difficult Hindi/Hinglish call with 
 
 ## Try it in a minute
 
-1. Choose **Judge Quick-Test**. Two recorded agent replies play through the real pipeline, so no microphone is needed. The test run on the live site took about 25 seconds.
+1. Choose **Judge Quick-Test**. Two recorded agent replies play through the real pipeline, so no microphone is needed. It takes about half a minute.
 2. Watch Rohan, the customer, move from frustrated to neutral to relieved. The page shows the probabilities behind each change and the time taken by each stage.
 3. Choose **See coaching report** for a score, the replies that earned it, a suggested reply and a next exercise.
 4. Open **Resume interview** and choose **Use the sample resume**. See how a made-up resume matches a job, then start one of three interview stages.
@@ -146,15 +146,15 @@ Both commands read `SARVAM_API_KEY` from the shell or the root `.env.local`. Cop
 
 ### Optional live conversations
 
-Set the server key and all three positive budget settings in the root `.env.local` using [.env.example](.env.example). Restart the API or use `docker compose --env-file .env.local up --build`. The scripted preview stays free. Support conversations use synthetic practice data only. Entering live mode opens a server session. Sending a reply calls Prism, 105B and Bulbul. A spoken reply calls Saaras first.
+Set the server key and all three positive budget settings in the root `.env.local` using [.env.example](.env.example). Restart the API or use `docker compose --env-file .env.local up --build`. The scripted preview stays free. Support conversations use synthetic practice data only. Entering live mode opens a server session. Sending a reply calls Prism, 105B and Bulbul. A spoken reply calls Saaras first. Bulbul also speaks the opening line. Rohan's is paid for once and reused until the API restarts. An interviewer's is made for each interview.
 
 **Speaking:** tick the consent box, then record for up to 28 seconds. The browser converts the recording to 16 kHz mono WAV. The API checks its format, size, length and sound level before reserving any budget. Browsers allow microphone access only on HTTPS or localhost.
 
-**Resume interview:** an upload counts as one live attempt and reserves 1.18 credits a page plus two turn reserves. The learner must agree before the file is sent. Sarvam may keep it for up to 45 days. The app never stores the file, and deletes the extracted details after about an hour. The sample match is prepared, so it makes no Sarvam calls until a reply is sent.
+**Resume interview:** an upload counts as one live attempt and reserves 1.18 credits a page plus two turn reserves. The learner must agree before the file is sent. Sarvam may keep it for up to 45 days. The app never stores the file, and deletes the extracted details after about an hour. The sample match is prepared, so it makes no Sarvam calls until a stage is started.
 
 **Judge Quick-Test:** one click opens a new session and sends two recorded agent replies through the same route. It needs live mode and both clips in `scenarios/customer-support/samples/`, named `delayed-order-1.wav` and `delayed-order-2.wav`. Create them with `npm run samples:quick-test` or record your own as 16-bit mono WAV. The page labels these clips as AI-generated, so change that label in `Live.tsx` if you use a human recording. Git and the Docker images exclude them, so a deployment needs them added separately once they are approved for publication.
 
-- `LIVE_TURN_LIMIT` caps total attempts. `LIVE_BUDGET_MILLICREDITS` caps cumulative local reservations and `LIVE_TURN_MILLICREDITS` reserves a fixed amount per attempt. 1,000 millicredits equal one credit. Set the reserve conservatively for the combined provider calls. It is an estimate, independent of the provider balance. CLI smoke checks are separate.
+- `LIVE_TURN_LIMIT` caps total attempts. `LIVE_BUDGET_MILLICREDITS` caps cumulative local reservations and `LIVE_TURN_MILLICREDITS` reserves a fixed amount per attempt. 1,000 millicredits equal one credit. Set the reserve conservatively for the combined provider calls. It is an estimate, independent of the provider balance. An opening line reserves the same amount but does not count as an attempt. CLI smoke checks are separate.
 - Reservations are atomic and include failed attempts. Neither restarts nor new sessions reset the counters. Raise both total limits deliberately to add capacity. Do not delete the database to restart the app.
 - The rolling hourly defaults are 12 attempts per browser and 60 per API peer, shared across sessions. Session starts are capped at twice each rate. A session allows one outstanding turn and ends at relief or six successful replies, and an interview ends after five. Use the scripted preview when limits are reached.
 - Native workers share `private/live.sqlite3` by default. Compose uses the `live-data` volume. Use a single host with a shared local database file. Separate replicas with independent storage do not share limits. See [retention and cookie settings](SECURITY.md).

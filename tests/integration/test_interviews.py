@@ -318,3 +318,15 @@ def test_interview_suggestion_only_adds_blanks(docs):
                                   "As a result, [what changed].")
     assert suggestion["adds"] == ["Explain a decision", "Say what changed"]
     assert "/v2/chat/completions" not in docs.calls[before:]
+
+
+def test_interview_opening_is_spoken_once_and_never_kept(docs):
+    from app.routes import turns
+    browser = Browser()
+    session = browser.request("POST", f"{URL}/sample/sessions", json={"stage": "manager"}).json()
+    url = f"/api/sessions/{session['id']}/opening"
+    assert browser.request("POST", url).status_code == 200
+    sent = docs.turns.requests["/text-to-speech"]
+    assert sent["text"] == session["history"][0]["text"] and sent["language_code"] == "en-IN"
+    assert turns.OPENINGS == {}
+    assert browser.request("POST", url).status_code == 409
