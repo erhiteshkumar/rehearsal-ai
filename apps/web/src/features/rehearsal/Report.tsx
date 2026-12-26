@@ -12,6 +12,8 @@ type Criterion = {
   quotes: Quote[];
 };
 
+type Moment = { reply: number; text: string; previous: string; mood: string; reason: string; missing: string[] };
+
 export type ReportData = {
   score: number;
   points: number;
@@ -20,19 +22,25 @@ export type ReportData = {
   improvement: { original: Quote; text: string; adds: string[] } | null;
   drill: string;
   not_mentioned?: string[];
+  moments?: Moment[]; // Missing from reports saved before this was added.
 };
 
 type Props = {
-  report: ReportData; mood: string; moodNames: MoodNames; customer: string; history: Line[];
+  report: ReportData; mood: string; moodNames: MoodNames; customer: string; history: Line[]; reasons: Record<string, string>;
   onRestart: () => void; onLeave?: () => void;
   guided?: boolean; // The suggestion is the learner's own words plus blanks, not an AI rewrite.
 };
 
+/** A weak reply can also lower the mood. Rudeness already explains its own drop. */
+export const lostPatience = (change: { reason: string; mood: string; previous?: string; previous_mood?: string }) =>
+  !["improved", "worsened"].includes(change.reason) && change.mood !== (change.previous ?? change.previous_mood);
+
 const heading = "font-display text-xl font-semibold";
 
 /** Coaching for a finished conversation. Every quote is the learner's own words. */
-export default function Report({ report, mood, moodNames, customer, history, onRestart, onLeave, guided }: Props) {
-  const { score, points, max_points: total, criteria, improvement, drill, not_mentioned: gaps = [] } = report;
+export default function Report({ report, mood, moodNames, customer, history, reasons, onRestart, onLeave, guided }: Props) {
+  const { score, points, max_points: total, criteria, improvement, drill, not_mentioned: gaps = [], moments = [] } = report;
+  const setbacks = moments.filter((moment) => moment.reason !== "improved");
   const replies = history.filter((line) => line.speaker === "agent").length;
   const title = useRef<HTMLHeadingElement>(null);
   // The report replaces the conversation, so move keyboard and screen reader users to its start.
@@ -52,6 +60,30 @@ export default function Report({ report, mood, moodNames, customer, history, onR
           {onLeave && <button type="button" onClick={onLeave} className={secondary}>Choose another stage</button>}
         </div>
       </section>
+
+      {moments.length > 0 && (
+        <section aria-label="What went wrong" className={card}>
+          <h2 className={heading}>What went wrong</h2>
+          {setbacks.length === 0 ? (
+            <p className="mt-3">Nothing. Every reply helped{mood === "Relieved" ? "." : `, but the conversation ended before ${customer} was fully satisfied.`}</p>
+          ) : (
+            <ol className="mt-4 space-y-4">
+              {setbacks.map((moment) => (
+                <li key={moment.reply} className="border-t border-line pt-4 first:border-0 first:pt-0">
+                  <p className="text-sm text-muted">Reply {moment.reply}</p>
+                  <blockquote className="mt-1 rounded-lg bg-well px-4 py-3 break-words">“{moment.text}”</blockquote>
+                  <p className="mt-3">{reasons[moment.reason]}{lostPatience(moment) && ` ${customer} lost patience.`}</p>
+                  {moment.missing.length > 0 && <p className="mt-1 font-medium">Still missing: {moment.missing.join(", ")}</p>}
+                  <p className="mt-3 flex flex-wrap items-center gap-2 text-sm">
+                    {moment.mood === moment.previous ? <>{customer} stayed <MoodBadge mood={moment.mood} names={moodNames} /></>
+                      : <>{customer} went from <MoodBadge mood={moment.previous} names={moodNames} /> to <MoodBadge mood={moment.mood} names={moodNames} /></>}
+                  </p>
+                </li>
+              ))}
+            </ol>
+          )}
+        </section>
+      )}
 
       <div className="grid gap-6 lg:grid-cols-12">
         <section aria-label="How you did" className="min-w-0 lg:col-span-7">

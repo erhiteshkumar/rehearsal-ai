@@ -6,6 +6,8 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 Text = Annotated[str, Field(min_length=1)]
 Mood = Literal["Frustrated", "Neutral", "Relieved"]
+# Why a reply did not improve the mood.
+Setback = Literal["worsened", "limits_broken", "unchanged", "unidentified"]
 
 
 # Accept ungrouped, Indian-grouped and Western-grouped rupee amounts.
@@ -74,6 +76,7 @@ class Judgements(BaseModel):
     next_step: Judgement = Field(description="Lifts the middle mood.")
     dismissive: Judgement = Field(description="Lowers the mood.")
     limits_broken: Judgement = Field(description="Blocks any lift. The learner's rules are added to it.")
+    helps: Judgement | None = Field(default=None, description="Also needed to lift the lowest mood, if set.")
 
 
 class Check(BaseModel):
@@ -114,6 +117,12 @@ class Playbook(BaseModel):
         "End after this many replies, whatever the mood. Otherwise end at the highest mood."))
     closing: Text | None = Field(default=None, description="Extra rule for the character's last line.")
     flawless_drill: Text
+    identified_by: Text | None = Field(default=None, description=(
+        "Fact that must come up in the conversation before the highest mood."))
+    patience: int | None = Field(default=None, ge=1, description=(
+        "This many replies in a row without progress lower the mood."))
+    pushback: dict[Setback, Text] = Field(default={}, description=(
+        "Extra rule for the character's next line after a reply that did not help."))
 
     @model_validator(mode="after")
     def check_ids(self) -> Self:
@@ -154,6 +163,8 @@ class Scenario(BaseModel):
     def check_facts(self) -> Self:
         if len({fact.id for fact in self.facts}) != len(self.facts):
             raise ValueError("Fact IDs must be unique.")
+        if self.playbook.identified_by not in {None, *(fact.id for fact in self.facts)}:
+            raise ValueError("Unknown fact in identified_by.")
         facts = {fact.id: fact.value for fact in self.facts}
         agent_only = {fact.id for fact in self.facts if fact.agent_only}
         for turn in self.turns:

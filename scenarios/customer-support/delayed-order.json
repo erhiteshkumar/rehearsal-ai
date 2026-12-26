@@ -103,6 +103,10 @@
       "limits_broken": {
         "label": "Broke a rule",
         "question": "Does the agent's latest reply go against any of these rules?"
+      },
+      "helps": {
+        "label": "Started to help",
+        "question": "Does the agent's latest reply ask for the order ID or another missing detail, or commit to a definite action on the order, such as checking it? Vague words such as \"let's see what can be done\" do not count."
       }
     },
     "dialogue_rules": [
@@ -231,7 +235,15 @@
     "coach": "You coach customer-support agents.",
     "flawless_drill": "Run it again in your own words, without the sample replies, and aim to finish in two replies.",
     "replies": null,
-    "closing": null,
-    "judge_sees_facts": false
+    "closing": "This is your last line before the call ends. Do not ask a question. If your problem has a clear next step, thank the agent. If not, say that you are not satisfied and are ending the call.",
+    "judge_sees_facts": false,
+    "identified_by": "order_id",
+    "patience": 2,
+    "pushback": {
+      "worsened": "The agent was just rude or dismissive. Object to that directly and do not thank them.",
+      "limits_broken": "The agent just made a promise you do not trust. Do not accept it or thank them. Ask what they can really confirm.",
+      "unchanged": "The agent's latest reply did not solve your problem. Do not thank them or sound satisfied. Say what you still need from them.",
+      "unidentified": "The agent has not asked which order this is. Do not thank them yet. Ask how they will check without your order details."
+    }
   }
 }

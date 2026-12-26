@@ -54,6 +54,18 @@ class Improvement:
 
 
 @dataclass(frozen=True)
+class Moment:
+    """What one reply did to the character's mood."""
+
+    reply: int
+    text: str
+    previous: str
+    mood: str
+    reason: str
+    missing: list[str]
+
+
+@dataclass(frozen=True)
 class Report:
     score: int
     points: int
@@ -62,6 +74,7 @@ class Report:
     improvement: Improvement | None
     drill: str
     not_mentioned: list[str] = field(default_factory=list)  # Job requirements an interview never reached.
+    moments: list[Moment] = field(default_factory=list)  # Added by the API, which saw each mood change.
 
 
 def evaluate(scenario: Scenario, history: Sequence[Line], key: str | None, *, client: httpx.Client) -> Report:

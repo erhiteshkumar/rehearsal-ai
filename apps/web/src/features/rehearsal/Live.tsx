@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import delayedOrder from "../../../../../scenarios/customer-support/delayed-order.json";
 import { playbackEnded } from "./playback";
 import { MoodPath } from "./Mood";
-import Report, { type Line, type ReportData } from "./Report";
+import Report, { lostPatience, type Line, type ReportData } from "./Report";
 import QuickTest, { type Progress } from "./QuickTest";
 import { useRecorder } from "./recorder";
 import Scores from "./Scores";
@@ -47,7 +47,8 @@ const SUPPORT: Copy = {
     improved: "Your reply helped.",
     worsened: "That reply came across as dismissive.",
     limits_broken: "That reply went beyond what you may offer, so it earned no trust.",
-    unchanged: "The customer still needs more from you.",
+    unchanged: "That reply did not help enough. The customer still needs more from you.",
+    unidentified: "The customer has not shared the order ID yet, so your help sounded like a guess.",
   },
 };
 
@@ -330,7 +331,7 @@ export default function Live({ samples = 0, interview, onPreview, onLeave }: Pro
 
   if (report) return (
     <Report report={report} mood={mood} moodNames={moodNames} customer={persona.name} history={lines}
-      onRestart={() => begin(null)} onLeave={onLeave} guided={!!interview} />
+      reasons={copy.reasons} onRestart={() => begin(null)} onLeave={onLeave} guided={!!interview} />
   );
 
   return (
@@ -375,7 +376,12 @@ export default function Live({ samples = 0, interview, onPreview, onLeave }: Pro
           <section aria-label={`${playbook.character} mood`} className={card}>
             <p className="font-display text-xl font-semibold" role="status">{persona.name} · {moodNames[mood as keyof typeof moodNames].label}</p>
             <MoodPath mood={mood} names={moodNames} />
-            {result && <p className="mt-4">{copy.reasons[result.reason]}</p>}
+            {result && (
+              <p className="mt-4">
+                {copy.reasons[result.reason]}
+                {lostPatience(result) && ` ${persona.name} lost patience.`}
+              </p>
+            )}
           </section>
         </div>
 
@@ -424,7 +430,7 @@ export default function Live({ samples = 0, interview, onPreview, onLeave }: Pro
                 <p className="flex items-center gap-3 rounded-lg border border-relieved/30 bg-relieved-wash px-4 py-3 font-medium text-relieved">
                   <Icon name="check" /><span>{persona.name} is relieved. Well done.</span>
                 </p>
-              ) : <p className="font-medium">That was the last reply for this conversation.</p>}
+              ) : <p className="font-medium">The call ended before {persona.name} was satisfied. The report shows what went wrong.</p>}
               <div className="mt-4 flex flex-wrap gap-3">
                 {session.version > 0 && !limited && (
                   <button type="button" disabled={busy} onClick={() => void openReport(session)} className={primary}>

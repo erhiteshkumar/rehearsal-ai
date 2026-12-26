@@ -5,15 +5,15 @@ import logging
 import os
 import secrets
 from collections.abc import Iterator, Sequence
-from dataclasses import replace
+from dataclasses import asdict, replace
 from pathlib import Path
 from typing import Annotated, Literal
 from uuid import UUID
 
 import httpx
 from contracts.scenario import Mood, Scenario
-from emotion_engine import THRESHOLD
-from evaluation_engine import Report, evaluate
+from emotion_engine import THRESHOLD, MoodChange
+from evaluation_engine import Moment, Report, evaluate
 from evaluation_engine.resume import spoken_gaps
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from fastapi.responses import FileResponse
@@ -93,6 +93,16 @@ def session_voice(state: dict) -> tuple[str, Sequence[SpeechModel]]:
             return speaker, (SpeechModel(beta, max_chars=500, timeout=5, mood_prefixes=moods, label="Beta"),
                              replace(LIVE_FLASH, timeout=3))
     return SPEAKERS[language], (LIVE_FLASH,)
+
+
+def moments(scenario: Scenario, history: Sequence[Line], state: dict) -> list[Moment]:
+    """What each reply did to the mood, with the learner's own words."""
+    judgements = scenario.playbook.judgements
+    replies = [line.text for line in history if line.speaker == "agent"]
+    changes = [MoodChange(**change) for change in state["moments"]]
+    return [Moment(number, text, change.previous, change.mood, change.reason,
+                   [getattr(judgements, need).label for need in change.missing])
+            for number, (text, change) in enumerate(zip(replies, changes), 1)]
 
 
 class TurnResponse(Session):
@@ -220,6 +230,7 @@ def create_report(sid: UUID, owner: Owner, client: Annotated[httpx.Client, Depen
         report = evaluate(scenario, history, api_key(), client=client)
         if state["scenario"]:
             report = replace(report, not_mentioned=spoken_gaps(scenario, history, api_key(), client=client))
+        report = replace(report, moments=moments(scenario, history, state))
         body = REPORT.dump_python(report, mode="json")
         return report
     except SarvamError as error:
@@ -255,7 +266,8 @@ def _take_turn(sid: UUID, version: int, reply: str | bytes, owner: sessions.Clie
         history = [Line(**line) for line in state["history"]]
         speaker, models = session_voice(state)
         turn = run_turn(scenario, history, reply, state["mood"], api_key(),
-                        client=client, speaker=speaker, last=last, models=models)
+                        client=client, speaker=speaker, last=last, models=models,
+                        past=[MoodChange(**change) for change in state["moments"]])
         if turn.speech_error:
             logger.warning("Live turn has no audio: %s", turn.speech_error)
         version = state["version"] + 1
@@ -270,6 +282,7 @@ def _take_turn(sid: UUID, version: int, reply: str | bytes, owner: sessions.Clie
             scenario=state["scenario"],
         )
         completed = result.model_dump(include={"history", "mood", "finished"})
+        completed["moments"] = [*state["moments"], asdict(turn.change)]
         return result
     except NoSpeechError:
         raise HTTPException(422, "No words were recognised. Speak clearly and try again.") from None

@@ -159,6 +159,18 @@
         "limits_broken": {
           "$ref": "#/$defs/Judgement",
           "description": "Blocks any lift. The learner's rules are added to it."
+        },
+        "helps": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Judgement"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Also needed to lift the lowest mood, if set."
         }
       },
       "required": [
@@ -355,6 +367,52 @@
           "minLength": 1,
           "title": "Flawless Drill",
           "type": "string"
+        },
+        "identified_by": {
+          "anyOf": [
+            {
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Fact that must come up in the conversation before the highest mood.",
+          "title": "Identified By"
+        },
+        "patience": {
+          "anyOf": [
+            {
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "This many replies in a row without progress lower the mood.",
+          "title": "Patience"
+        },
+        "pushback": {
+          "additionalProperties": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "default": {},
+          "description": "Extra rule for the character's next line after a reply that did not help.",
+          "propertyNames": {
+            "enum": [
+              "worsened",
+              "limits_broken",
+              "unchanged",
+              "unidentified"
+            ]
+          },
+          "title": "Pushback",
+          "type": "object"
         }
       },
       "required": [

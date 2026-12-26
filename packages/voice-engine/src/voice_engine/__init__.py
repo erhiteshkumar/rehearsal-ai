@@ -7,7 +7,7 @@ from typing import Literal
 
 import httpx
 from contracts.scenario import Fact, Mood, Scenario
-from emotion_engine import MoodChange, mood_questions, next_mood
+from emotion_engine import THRESHOLD, MoodChange, mood_questions, next_mood
 from sarvam_adapters.speech import FLASH, SpeechClip, SpeechModel, synthesize
 from sarvam_adapters.translate import SarvamError
 from sarvam_adapters.turn import chat_reply, transcribe, yes_probabilities
@@ -49,12 +49,14 @@ def run_turn(
     client: httpx.Client,
     speaker: str,
     last: bool = False,
+    past: Sequence[MoodChange] = (),
     models: Sequence[SpeechModel] = (LIVE_FLASH,),
 ) -> CustomerTurn:
     """Judge the learner's reply, answer in character and speak the answer.
 
     A spoken `reply` is WAV audio and is transcribed first.
     `last` marks the learner's final reply, so the character can close.
+    `past` holds the mood changes so far.
     `history` starts and ends with a customer line. Failed speech still returns the text.
     """
     timings: dict[str, int] = {}
@@ -70,10 +72,13 @@ def run_turn(
         f"{known}{scenario.playbook.character}: {history[-1].text}\n{scenario.playbook.learner}'s latest reply: {reply}",
         mood_questions(scenario), key, client=client, timeout=PRISM_TIMEOUT,
     ))
-    change = next_mood(mood, probabilities)
+    identified = _identified(scenario, history, reply)
+    change = next_mood(mood, probabilities, past, identified=identified, patience=scenario.playbook.patience)
+    # The character offers the identifying fact too early if told about it, so wait until the learner starts to help.
+    withheld = None if identified or probabilities.get("helps", 1) >= THRESHOLD else scenario.playbook.identified_by
 
     text = restore_order_id(scenario, _timed(timings, "dialogue", lambda: chat_reply(
-        _messages(scenario, history, reply, change.mood, last), key,
+        _messages(scenario, history, reply, change, last, withheld), key,
         client=client, timeout=CHAT_TIMEOUT, model=CHAT_MODEL,
     )))
     check_facts(scenario, reply, text)
@@ -97,20 +102,27 @@ def _timed[T](timings: dict[str, int], stage: str, call: Callable[[], T]) -> T:
         timings[stage] = round((perf_counter() - start) * 1000)
 
 
+def _identified(scenario: Scenario, history: Sequence[Line], reply: str) -> bool:
+    values = [fact.value for fact in scenario.facts if fact.id == scenario.playbook.identified_by]
+    return all(value in "\n".join([*(line.text for line in history), reply]) for value in values)
+
+
 def _customer_facts(scenario: Scenario) -> list[Fact]:
     return [fact for fact in scenario.facts if not fact.agent_only]
 
 
-def _messages(scenario: Scenario, history: Sequence[Line], reply: str, mood: Mood,
-              last: bool) -> list[dict[str, str]]:
+def _messages(scenario: Scenario, history: Sequence[Line], reply: str, change: MoodChange,
+              last: bool, withheld: str | None) -> list[dict[str, str]]:
     # Withhold agent-only facts entirely. Asking the model to keep them secret did not work.
-    facts = "\n".join(f"- {fact.label}: {fact.value}" for fact in _customer_facts(scenario))
+    facts = "\n".join(f"- {fact.label}: {fact.value}" for fact in _customer_facts(scenario)
+                      if fact.id != withheld)
     play = scenario.playbook
     rules = "\n".join(f"- {rule}" for rule in
-                      (*play.dialogue_rules, *([play.closing] if last and play.closing else [])))
+                      (*play.dialogue_rules, *([play.pushback[change.reason]] if change.reason in play.pushback else []),
+                       *([play.closing] if last and play.closing else [])))
     system = f"""You are {scenario.persona.name}, {play.setting}. Role: {scenario.persona.role}.
 Background: {scenario.persona.background}
-{play.moods[mood].tone}
+{play.moods[change.mood].tone}
 
 What you know:
 {facts}

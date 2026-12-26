@@ -21,6 +21,18 @@ def report(client):
     return client.request("POST", client.url + "/report")
 
 
+def test_report_says_what_each_reply_did(browser, sarvam):  # noqa: F811
+    sarvam.scores |= dict.fromkeys(delayed_order().playbook.checks, 0.1) | {"helps": 0.1}
+    browser.post(body(reply="Sorry"))
+    sarvam.scores["dismissive"] = 0.9
+    browser.post(body(version=1, reply="Wait karo"))
+    browser.request("POST", browser.url + "/finish")
+    first, second = report(browser).json()["moments"]
+    assert first == {"reply": 1, "text": "Sorry", "previous": "Frustrated", "mood": "Frustrated",
+                     "reason": "unchanged", "missing": ["Started to help"]}
+    assert (second["text"], second["reason"]) == ("Wait karo", "worsened")
+
+
 def attempts():
     with sessions.transaction() as (db, _):
         return db.execute("SELECT attempts FROM usage").fetchone()[0]

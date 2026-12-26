@@ -54,7 +54,7 @@ CREATE TABLE IF NOT EXISTS sessions (
     id TEXT PRIMARY KEY, owner TEXT NOT NULL, created REAL NOT NULL,
     history TEXT NOT NULL, mood TEXT NOT NULL, version INTEGER DEFAULT 0,
     finished INTEGER DEFAULT 0, lease TEXT, busy_until REAL DEFAULT 0,
-    scenario TEXT, opened INTEGER DEFAULT 0, quick INTEGER DEFAULT 0
+    scenario TEXT, opened INTEGER DEFAULT 0, quick INTEGER DEFAULT 0, moments TEXT DEFAULT '[]'
 );
 CREATE TABLE IF NOT EXISTS interviews (
     id TEXT PRIMARY KEY, owner TEXT NOT NULL, created REAL NOT NULL,
@@ -85,7 +85,8 @@ def transaction():
             db.executescript(_SCHEMA)
             # Older databases lack these columns.
             columns = {row["name"] for row in db.execute("PRAGMA table_info(sessions)")}
-            for name, kind in (("scenario", "TEXT"), ("opened", "INTEGER DEFAULT 0"), ("quick", "INTEGER DEFAULT 0")):
+            for name, kind in (("scenario", "TEXT"), ("opened", "INTEGER DEFAULT 0"), ("quick", "INTEGER DEFAULT 0"),
+                               ("moments", "TEXT DEFAULT '[]'")):
                 if name not in columns:
                     db.execute(f"ALTER TABLE sessions ADD COLUMN {name} {kind}")
             # Expiry must commit even when a subsequent read returns 404.
@@ -138,6 +139,7 @@ def read(db, sid: str, client: Client):
         raise HTTPException(404, "Session not found or expired.")
     return dict(id=sid, history=json.loads(row["history"]), mood=row["mood"],
                 version=row["version"], finished=bool(row["finished"]), quick=bool(row["quick"]),
+                moments=json.loads(row["moments"]),
                 scenario=json.loads(row["scenario"]) if row["scenario"] else None)
 
 
@@ -196,9 +198,9 @@ def release(sid: str, lease: str, completed=None, report=None):
         if not changed.rowcount:
             raise HTTPException(409, "Turn lease expired.")
         if completed is not None:
-            db.execute("""UPDATE sessions SET history=?, mood=?, version=version+1, finished=?
+            db.execute("""UPDATE sessions SET history=?, mood=?, version=version+1, finished=?, moments=?
                           WHERE id=?""", (json.dumps(completed["history"]), completed["mood"],
-                                         completed["finished"], sid))
+                                         completed["finished"], json.dumps(completed["moments"]), sid))
         if report is not None:
             db.execute("INSERT OR REPLACE INTO reports VALUES (?,?)", (sid, json.dumps(report)))
 

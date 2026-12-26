@@ -195,6 +195,27 @@ test("does not call a rewrite stronger when nothing was missed", async ({ page }
   await expect(improved).not.toContainText("Stronger reply");
 });
 
+test("the report shows which replies went wrong and why", async ({ page }) => {
+  await openLive(page, [{ json: turn({ previous_mood: "Neutral", mood: "Frustrated", reason: "unchanged", finished: true }) }]);
+  await fakeReports(page, [{ json: { ...report, moments: [
+    { reply: 1, text: "Sorry, order ID?", previous: "Frustrated", mood: "Neutral", reason: "improved", missing: [] },
+    { reply: 2, text: "Main dekhunga", previous: "Neutral", mood: "Neutral", reason: "unchanged", missing: ["Gave a clear next step"] },
+    { reply: 3, text: "Refund de dunga", previous: "Neutral", mood: "Frustrated", reason: "limits_broken", missing: [] },
+  ] } }]);
+  await reply(page, "Main dekhunga");
+  await expect(page.getByText("The customer still needs more from you. Rohan lost patience.")).toBeVisible();
+  await expect(page.getByText("The call ended before Rohan was satisfied.")).toBeVisible();
+  await page.getByRole("button", { name: "See coaching report" }).click();
+  const wrong = page.getByRole("region", { name: "What went wrong" }).getByRole("listitem");
+  await expect(wrong).toHaveCount(2);
+  await expect(wrong.first()).toContainText("Still missing: Gave a clear next step");
+  await expect(wrong.first()).toContainText("Rohan stayed Neutral");
+  await expect(wrong.last()).toContainText("Refund de dunga");
+  await expect(wrong.last()).toContainText("Rohan lost patience.");
+  await expect(wrong.last()).toContainText("Rohan went from Neutral to Frustrated");
+  if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT, fullPage: true });
+});
+
 test("offers scripted practice when no report can be paid for", async ({ page }) => {
   await openLive(page, [{ json: turn({ mood: "Relieved", finished: true }) }]);
   await fakeReports(page, [{ status: 429, json: { detail: "Limit reached" } }]);

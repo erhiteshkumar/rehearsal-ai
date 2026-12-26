@@ -29,7 +29,8 @@ class FakeSarvam:
     """Stands in for the network, so no test can reach Sarvam or use credits."""
 
     def __init__(self):
-        self.scores = {"acknowledgement": 0.9, "next_step": 0.1, "dismissive": 0.1, "limits_broken": 0.1}
+        self.scores = {"acknowledgement": 0.9, "next_step": 0.1, "dismissive": 0.1, "limits_broken": 0.1,
+                       "helps": 0.9}
         self.answer = ANSWER
         self.transcript = TRANSCRIPT
         self.failures = {}
@@ -644,3 +645,48 @@ def test_other_conversations_keep_flash(beta, sarvam, monkeypatch):
     assert sarvam.requests["/text-to-speech"]["speaker"] == turns.SPEAKERS["hi-IN"]
     monkeypatch.setenv("VOICELAB_BETA_MOODS", "not json")
     assert quick.post({"version": 0, "reply": "Sorry"}).json()["speech"]["model"] == "bulbul:v4-flash"
+
+
+def rules(sarvam):
+    return sarvam.requests["/v2/chat/completions"]["messages"][0]["content"]
+
+
+def test_the_customer_pushes_back_only_after_a_weak_reply(browser, sarvam):
+    pushback = delayed_order().playbook.pushback
+    browser.post(body())
+    assert not any(rule in rules(sarvam) for rule in pushback.values())
+    for version, (score, reason) in enumerate([("next_step", "unchanged"), ("limits_broken", "limits_broken"),
+                                               ("dismissive", "worsened")], 1):
+        sarvam.scores |= {"next_step": 0.1, "limits_broken": 0.1, "dismissive": 0.1}
+        sarvam.scores[score] = 0.1 if score == "next_step" else 0.9
+        assert browser.post(body(version=version)).json()["reason"] == reason
+        assert pushback[reason] in rules(sarvam)
+
+
+def test_relief_needs_the_order_id(browser, sarvam):
+    sarvam.scores["next_step"] = 0.9
+    sarvam.answer = "ठीक है।"
+    browser.post(body())
+    vague = browser.post(body(version=1, reply="Aaj 5 baje tak update dunga.")).json()
+    assert (vague["mood"], vague["reason"], vague["finished"]) == ("Neutral", "unidentified", False)
+    named = browser.post(body(version=2, reply="RH-2048 ka update aaj 5 baje tak dunga.")).json()
+    assert (named["mood"], named["finished"]) == ("Relieved", True)
+
+
+def test_an_unsolved_call_ends_unhappily(browser, sarvam):
+    closing = delayed_order().playbook.closing
+    sarvam.scores["helps"] = sarvam.scores["acknowledgement"] = 0.1
+    for version in range(sessions.MAX_REPLIES):
+        data = browser.post(body(version=version)).json()
+        assert (closing in rules(sarvam)) is (version == sessions.MAX_REPLIES - 1)
+    assert (data["mood"], data["finished"]) == ("Frustrated", True)
+
+
+def test_the_customer_holds_the_order_id_until_the_agent_starts_to_help(browser, sarvam):
+    sarvam.answer = "मुझे sorry नहीं चाहिए।"
+    sarvam.scores["helps"] = 0.1
+    browser.post(body(reply="Sorry"))
+    assert "RH-2048" not in rules(sarvam)
+    sarvam.scores["helps"] = 0.9
+    browser.post(body(version=1, reply="Order ID?"))
+    assert "RH-2048" in rules(sarvam)
