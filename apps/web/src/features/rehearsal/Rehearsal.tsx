@@ -8,6 +8,7 @@ import Interview from "./Interview";
 import { limitFrom, limitMessage, type Limit } from "./limits";
 import Live, { HINDI, TURNS_URL, type Language } from "./Live";
 import Preview from "./Preview";
+import Select from "./Select";
 import VoiceLab from "./VoiceLab";
 import { Icon, primary, secondary } from "./ui";
 
@@ -99,15 +100,11 @@ export default function Rehearsal() {
           ) : (
             <>
               <Title title={scenario.title} eyebrow={mode === "quick" ? (
-                <label className="flex flex-wrap items-center gap-2">
-                  Customer support /
-                  <select aria-label="Quick-Test language" value={language} onChange={(event) => setLanguage(event.target.value as Language)}
-                    className="min-h-11 rounded-lg border border-edge bg-white px-3 text-ink">
-                    {(available?.languages ?? [HINDI]).map((code) => (
-                      <option key={code} value={code}>{code === HINDI ? "Hindi + Hinglish" : languages[code].label}</option>
-                    ))}
-                  </select>
-                </label>
+                <div className="relative flex flex-wrap items-center gap-x-2 gap-y-2">
+                  <span>Customer support /</span>
+                  <Select label="Quick-Test language" value={language} onChange={setLanguage}
+                    options={(available?.languages ?? [HINDI]).map((code) => ({ value: code, label: code === HINDI ? "Hindi + Hinglish" : languages[code].label }))} />
+                </div>
               ) : "Customer support / Hindi + Hinglish"}>Help a customer whose delivery was due yesterday.</Title>
               {mode === "preview" ? <Preview /> : (
                 <Live key={mode === "quick" ? language : mode} language={mode === "quick" ? language : HINDI} samples={mode === "quick" ? available?.samples : 0} onPreview={() => setMode("preview")} />

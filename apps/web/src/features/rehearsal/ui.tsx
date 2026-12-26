@@ -10,6 +10,7 @@ export const card = "rounded-xl border border-line bg-white p-5";
 const PATHS = {
   alert: "M12 7v6m0 3.5v.01M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z",
   check: "m8 12.5 2.7 2.7L16 9.5M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z",
+  chevron: "m7 10 5 5 5-5",
   circle: "M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z",
   level: "M8 12h8m5 0a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z",
   lock: "M7 11V8a5 5 0 0 1 10 0v3M6 11h12v9H6z",

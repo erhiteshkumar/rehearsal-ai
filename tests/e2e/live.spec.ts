@@ -395,16 +395,41 @@ test("runs the Quick-Test in the chosen language", async ({ page }) => {
   await page.route("**/samples/*", (route) => route.fulfill({ contentType: "audio/wav", body: wav() }));
   await page.reload();
   await page.getByRole("button", { name: "Judge Quick-Test" }).click();
-  const menu = page.getByLabel("Quick-Test language");
-  await expect(menu.getByRole("option")).toHaveText(["Hindi + Hinglish", "English", "Tamil"]);
+  const menu = page.getByRole("combobox", { name: "Quick-Test language" });
+  await menu.click();
+  await expect(page.getByRole("option")).toHaveText(["Hindi + Hinglish", "English", "Tamil"]);
   const started = page.waitForRequest((request) => request.method() === "POST" && request.url().endsWith("/api/sessions") && request.postDataJSON().language === "ta-IN");
   const sample = page.waitForRequest(/samples\/1\?language=ta-IN/);
-  await menu.selectOption("Tamil");
+  await page.getByRole("option", { name: "Tamil" }).click();
   await started;
   await sample;
   await expect(page.getByRole("log").locator("[lang=ta]").first()).toBeVisible();
   await page.getByRole("button", { name: "Live conversation" }).click();
   await expect(menu).toHaveCount(0);
+});
+
+test("the language menu works from the keyboard", async ({ page }) => {
+  await page.route("**/api/sessions", (route) => route.fulfill({ status: 502, json: {} }));
+  await page.route(TURNS, (route) => route.fulfill({ json: { available: true, samples: 2, languages: ["hi-IN", "en-IN", "ta-IN", "te-IN"] } }));
+  await page.goto("/");
+  await page.getByRole("button", { name: "Judge Quick-Test" }).click();
+  const menu = page.getByRole("combobox", { name: "Quick-Test language" });
+  const list = page.getByRole("listbox");
+  await menu.focus();
+  await page.keyboard.press("ArrowDown");
+  await expect(page.getByRole("option", { name: "Hindi + Hinglish" })).toHaveAttribute("aria-selected", "true");
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("Escape");
+  await expect(list).toBeHidden();
+  await expect(menu).toHaveText("Hindi + Hinglish");
+  await page.keyboard.type("te");
+  await expect(menu).toHaveAttribute("aria-activedescendant", (await page.getByRole("option", { name: "Telugu" }).getAttribute("id"))!);
+  await page.keyboard.press("Enter");
+  await expect(menu).toHaveText("Telugu");
+  await expect(menu).toBeFocused();
+  await menu.click();
+  await page.getByRole("heading", { name: "The delayed order" }).click();
+  await expect(list).toBeHidden();
 });
 
 test("a learner can take over from the Quick-Test", async ({ page }) => {
@@ -451,5 +476,9 @@ test("fits a phone screen with controls big enough to tap", async ({ page }) => 
   await expect(page.getByRole("region", { name: "How you did" })).toBeVisible();
   await fits();
   await page.getByRole("button", { name: "Scripted preview" }).click();
+  await fits();
+  await page.getByRole("button", { name: "Judge Quick-Test" }).click();
+  await page.getByRole("combobox", { name: "Quick-Test language" }).click();
+  await expect(page.getByRole("listbox")).toBeVisible();
   await fits();
 });
