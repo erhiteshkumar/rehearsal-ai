@@ -6,9 +6,9 @@
 
 [![CI](https://github.com/erhiteshkumar/rehearsal-ai/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/erhiteshkumar/rehearsal-ai/actions/workflows/ci.yml)
 
-**[Try the live demo](https://rehearsal.hisabai.in)** · **[Open VoiceLab](https://rehearsal.hisabai.in/#voicelab)**
+**[Try the live demo](https://rehearsal.hisabai.in)** · **[Practise an interview](https://rehearsal.hisabai.in/#interview)** · **[Open VoiceLab](https://rehearsal.hisabai.in/#voicelab)**
 
-Rehearsal AI lets a support agent practise a difficult Hindi/Hinglish call with an AI customer who reacts to what they say, then coaches them on their replies. VoiceLab is a blind listening test that compares two AI voices reading the same lines. This is an entry for the [Sarvam AI Year-End Hackathon](https://www.sarvam.ai/year-end-hackathon).
+Rehearsal AI lets a support agent practise a difficult Hindi/Hinglish call with an AI customer who reacts to what they say, then coaches them on their replies. Job seekers can upload a resume and practise an interview for a job they want. VoiceLab is a blind listening test that compares two AI voices reading the same lines. This is an entry for the [Sarvam AI Year-End Hackathon](https://www.sarvam.ai/year-end-hackathon).
 
 ![A finished Quick-Test: the customer has moved from frustrated to relieved after two replies](.github/images/conversation.png)
 
@@ -17,25 +17,27 @@ Rehearsal AI lets a support agent practise a difficult Hindi/Hinglish call with 
 1. Choose **Judge Quick-Test**. Two recorded agent replies play through the real pipeline, so no microphone is needed. The test run on the live site took about 25 seconds.
 2. Watch Rohan, the customer, move from frustrated to neutral to relieved. The page shows the probabilities behind each change and the time taken by each stage.
 3. Choose **See coaching report** for a score, the replies that earned it, a suggested reply and a next exercise.
-4. Open **VoiceLab**, listen to six short pairs and choose the voice that fits the mood better. The voice names appear after the sixth.
+4. Open **Resume interview** and choose **Use the sample resume**. See how a made-up resume matches a job, then start one of three interview stages.
+5. Open **VoiceLab**, listen to six short pairs and choose the voice that fits the mood better. The voice names appear after the sixth.
 
-Choose **Live conversation** to reply in your own words by voice or text. The demo has a fixed number of live attempts. If they run out, the **Scripted preview** and VoiceLab still work.
+Choose **Live conversation** to reply in your own words by voice or text. The demo has a fixed number of live attempts. If they run out, the **Scripted preview**, the sample resume match and VoiceLab still work.
 
-| Coaching report | VoiceLab |
-| --- | --- |
-| ![Coaching report scoring 100 out of 100, with the replies that earned each point](.github/images/report.png) | ![VoiceLab asking which of two hidden voices sounds more frustrated](.github/images/voicelab.png) |
+| Coaching report | Resume interview | VoiceLab |
+| --- | --- | --- |
+| ![Coaching report scoring 100 out of 100, with the replies that earned each point](.github/images/report.png) | ![A sample resume scoring 79 out of 100 against a job, with a quote for each requirement and three interview stages](.github/images/interview.png) | ![VoiceLab asking which of two hidden voices sounds more frustrated](.github/images/voicelab.png) |
 
 ## Verified integrations
 
-| Product | Live check on 25 December 2026 |
+| Product | Live check on 25 or 26 December 2026 |
 | --- | --- |
 | Mayura / Sarvam Translate (`mayura:v1`) | Translated an English delayed-order complaint into Hindi. |
 | Bulbul Flash (`bulbul:v4-flash`) | Synthesised a Hindi order complaint as WAV audio. |
 | Saaras (`saaras:v4`) | Transcribed the synthetic clip in code-mixed mode. The amount appeared as digits in one run and Hindi words in another. |
 | Sarvam Prism (`sarvam-prism`) | Returned a probability for whether a sample agent reply acknowledged the delay. |
 | Sarvam 105B (`sarvam-105b`) | Generated a complete Hindi customer reply preserving the synthetic order ID `RH-2048`. |
+| Document AI Extract (`sarvam-vision-v1`) | Read a made-up one-page PDF resume in 11 seconds. Its jobs, skills, dates and education were all correct. |
 
-The app itself uses Saaras, Prism, 105B and Bulbul Flash. Translation has a working adapter and a live check, but no screen uses it yet.
+The app itself uses Document AI, Saaras, Prism, 105B and Bulbul Flash. Translation has a working adapter and a live check, but no screen uses it yet.
 
 **Quick-Test on the live site, 26 December 2026:** the two spoken replies took 1.6 and 1.3 seconds from upload to response, and the coaching report took 0.4 seconds. The order ID and the 5:00 deadline were transcribed correctly. This is a single run, so accuracy, typical latency and costs still need benchmarking. A real microphone reply was checked on a local copy on 25 December.
 
@@ -49,15 +51,29 @@ Practising that exchange takes a partner who can react to the agent’s words. A
 
 ## Hackathon track and scope
 
-**Track: Beta Testers (Early Access).** VoiceLab compares Bulbul Flash with an unreleased voice, which is only ever labelled “Beta”. Live conversations use Bulbul Flash.
+**Track: Beta Testers (Early Access).** VoiceLab compares Bulbul Flash with an unreleased voice, which is only ever labelled “Beta”. Live conversations and interviews use Bulbul Flash.
 
-**What works today:** one Hindi/Hinglish customer-support scenario, by voice or text, with a coaching report and the VoiceLab comparison. More scenarios are the next step.
+**What works today:** one Hindi/Hinglish customer-support scenario and resume-based job interviews in English, both by voice or text with a coaching report, plus the VoiceLab comparison. Interviews in Hindi are a next step.
+
+### Resume interview
+
+1. **Upload a resume** as a PDF, Word, PNG or JPG file of up to 5 pages and 5 MB, and paste the job requirements. Document AI reads the resume and 105B lists what the job asks for.
+2. **Correct the details.** Nothing is scored until the learner has checked what was read.
+3. **See the match.** Prism marks each requirement as Shown, Partly shown or Not found. Must-haves count double and Partly shown earns half. Quotes are copied from the resume details, never written by the AI.
+4. **Choose a stage:** HR screening, Role skills or Hiring manager. Each has five questions, with follow-ups based on the answers.
+5. **Read the report.** It scores relevance, examples, the learner's own part, results and clarity, and lists job requirements they never mentioned.
+
+The match is an uncalibrated practice estimate, not a hiring decision. The AI is told to leave out the person's name, contact details, age, gender and photo.
+
+**Why interviews have no AI rewrite:** in all three live tests, the rewrite added claims the candidate never made. Interview reports now keep the learner's own words and add fixed sentences with blanks, such as “As a result, [what changed].”
+
+**Live test, 26 December 2026:** with a made-up resume on a local copy, the match took 0.9 seconds, each of two replies took 1.9 seconds, and the report took 0.8 seconds. This is a single run.
 
 ### Coaching rubric
 
-Each criterion earns 0–4 points from two yes/no checks worth 2 points each. Prism answers all ten checks for every reply, and 60% or more counts as yes. That cut-off has not been calibrated against human scores yet. The report quotes the replies that earned or lost the points. Order IDs and rupee amounts are also compared exactly.
+This rubric is for the support call. Interviews use the same scoring with their own five criteria. Each criterion earns 0–4 points from two yes/no checks worth 2 points each. Prism answers all ten checks for every reply, and 60% or more counts as yes. That cut-off has not been calibrated against human scores yet. The report quotes the replies that earned or lost the points. Order IDs and rupee amounts are also compared exactly.
 
-Sarvam 105B then rewrites one reply. The app shows the rewrite only if it keeps the case facts, passes the rule checks and fixes something the learner missed, if there was anything to fix.
+In the support call, Sarvam 105B then rewrites one reply. The app shows the rewrite only if it keeps the case facts, passes the rule checks and fixes something the learner missed, if there was anything to fix.
 
 | Criterion | What the reviewer looks for |
 | --- | --- |
@@ -74,10 +90,11 @@ Sarvam 105B then rewrites one reply. The app shows the rewrite only if it keeps 
 | Component | Role |
 | --- | --- |
 | Browser and server API | Accept microphone, sample or text turns. Keep credentials on the server and enforce session and spending limits. |
+| Document AI | Read an uploaded resume into fields the learner can correct. |
 | Saaras | Transcribe spoken turns, and check generated VoiceLab clips independently. Text turns skip speech recognition. |
-| Sarvam Prism | Give the probability that a reply acknowledges the problem, offers a next step, is dismissive or breaks the rules. Answer the coaching checks. |
+| Sarvam Prism | Give the probability that a reply acknowledges the problem, offers a next step, is dismissive or breaks the rules. Answer the coaching checks and compare a resume with a job. |
 | Mood rules | Move the customer’s mood by at most one step per reply, using Prism’s probabilities. |
-| Sarvam 105B | Write the customer’s next line from the scenario facts and mood, and suggest one reply in the report. |
+| Sarvam 105B | Write the customer’s next line from the scenario facts and mood, and suggest one reply in the report. In interviews, list the job requirements and ask the questions. |
 | Bulbul Flash | Speak the customer’s line. |
 
 ## VoiceLab results
@@ -129,29 +146,31 @@ Both commands read `SARVAM_API_KEY` from the shell or the root `.env.local`. Cop
 
 ### Optional live conversations
 
-Set the server key and all three positive budget settings in the root `.env.local` using [.env.example](.env.example). Restart the API or use `docker compose --env-file .env.local up --build`. The scripted preview stays free. Live conversations use synthetic practice data only. Entering live mode opens a server session. Sending a reply calls Prism, 105B and Bulbul. A spoken reply calls Saaras first.
+Set the server key and all three positive budget settings in the root `.env.local` using [.env.example](.env.example). Restart the API or use `docker compose --env-file .env.local up --build`. The scripted preview stays free. Support conversations use synthetic practice data only. Entering live mode opens a server session. Sending a reply calls Prism, 105B and Bulbul. A spoken reply calls Saaras first.
 
 **Speaking:** tick the consent box, then record for up to 28 seconds. The browser converts the recording to 16 kHz mono WAV. The API checks its format, size, length and sound level before reserving any budget. Browsers allow microphone access only on HTTPS or localhost.
+
+**Resume interview:** an upload counts as one live attempt and reserves 1.18 credits a page plus two turn reserves. The learner must agree before the file is sent. Sarvam may keep it for up to 45 days. The app never stores the file, and deletes the extracted details after about an hour. The sample match is prepared, so it makes no Sarvam calls until a reply is sent.
 
 **Judge Quick-Test:** one click opens a new session and sends two recorded agent replies through the same route. It needs live mode and both clips in `scenarios/customer-support/samples/`, named `delayed-order-1.wav` and `delayed-order-2.wav`. Create them with `npm run samples:quick-test` or record your own as 16-bit mono WAV. The page labels these clips as AI-generated, so change that label in `Live.tsx` if you use a human recording. Git and the Docker images exclude them, so a deployment needs them added separately once they are approved for publication.
 
 - `LIVE_TURN_LIMIT` caps total attempts. `LIVE_BUDGET_MILLICREDITS` caps cumulative local reservations and `LIVE_TURN_MILLICREDITS` reserves a fixed amount per attempt. 1,000 millicredits equal one credit. Set the reserve conservatively for the combined provider calls. It is an estimate, independent of the provider balance. CLI smoke checks are separate.
 - Reservations are atomic and include failed attempts. Neither restarts nor new sessions reset the counters. Raise both total limits deliberately to add capacity. Do not delete the database to restart the app.
-- The rolling hourly defaults are 12 attempts per browser and 60 per API peer, shared across sessions. Session starts are capped at twice each rate. A session allows one outstanding turn and ends at relief or six successful replies. Use the scripted preview when limits are reached.
+- The rolling hourly defaults are 12 attempts per browser and 60 per API peer, shared across sessions. Session starts are capped at twice each rate. A session allows one outstanding turn and ends at relief or six successful replies, and an interview ends after five. Use the scripted preview when limits are reached.
 - Native workers share `private/live.sqlite3` by default. Compose uses the `live-data` volume. Use a single host with a shared local database file. Separate replicas with independent storage do not share limits. See [retention and cookie settings](SECURITY.md).
 
 Use `POST /api/sessions` to start and `GET /api/sessions/{id}` to resume with the same cookie. Send only `{"version": 0, "reply": "Sorry for the delay."}` to `POST /api/sessions/{id}/turns`, using the latest server version. On HTTP 409, reload the session before submitting again. Send a WAV recording as the body of `POST /api/sessions/{id}/turns/audio?version=0` with `Content-Type: audio/wav`. Use `POST /api/sessions/{id}/finish` to close it early, then `POST /api/sessions/{id}/report` for the coaching report.
 
-**Coaching report:** each new report counts as one live attempt, although it calls Prism once per reply, then 105B, then Prism again. Allow for that in `LIVE_TURN_MILLICREDITS`. The report is saved with its session, so opening it again makes no Sarvam calls.
+**Coaching report:** each new report counts as one live attempt, although it calls Prism once per reply, then 105B, then Prism again. An interview report skips 105B. Allow for that in `LIVE_TURN_MILLICREDITS`. The report is saved with its session, so opening it again makes no Sarvam calls.
 
 ## Project structure
 
 | Path | Responsibility |
 | --- | --- |
 | [apps/web](apps/web) | Next.js, React and Tailwind interface with same-origin API forwarding |
-| [apps/api](apps/api) | FastAPI health, scenario and live session routes |
+| [apps/api](apps/api) | FastAPI health, scenario, interview and live session routes |
 | [packages](packages) | Shared Python contracts, scenario loader, Sarvam adapters, and the mood, voice and evaluation engines |
-| [scenarios](scenarios) | Scripted conversations and JSON Schema |
+| [scenarios](scenarios) | Scripted conversations, the sample interview and JSON Schema |
 | [benchmarks](benchmarks) | VoiceLab test lines and the runner that records and scores them |
 | [tests](tests) | Unit, integration and browser checks |
 | [scripts](scripts) | Optional Sarvam smoke check |
@@ -164,7 +183,7 @@ See the [contribution guidance](CONTRIBUTING.md) and [security policy](SECURITY.
 
 ## Security, privacy and beta confidentiality
 
-- Use synthetic scenarios and prompts. Keep real customer records, personal identifiers and private Synergon Suite code out of the repository.
+- Use synthetic scenarios and prompts. The only personal document the app accepts is a resume the learner chooses to upload. Keep real customer records, personal identifiers and private Synergon Suite code out of the repository.
 - Keep Indus keys and beta credentials server-side. Never commit secrets, private beta documentation, restricted endpoints or unapproved audio.
 - Before enabling live sessions, validate audio type and duration, cap turns and credit usage, and label AI-generated speech. Provide cached replay when live usage is limited.
 
