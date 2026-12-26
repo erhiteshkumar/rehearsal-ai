@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>Rehearsal AI</title>
+  <rect width="64" height="64" rx="15" fill="#0f766e"/>
+  <rect x="22" y="8" width="35" height="31" rx="10" fill="#5eead4"/>
+  <path fill="#fff" stroke="#0f766e" stroke-width="6" paint-order="stroke" d="M18 19h19a11 11 0 0 1 11 11v8a11 11 0 0 1-11 11H28l-8.4 7.4A1.5 1.5 0 0 1 17 55.3V49A11 11 0 0 1 7 38v-8a11 11 0 0 1 11-11Z"/>
+  <path fill="none" stroke="#0f766e" stroke-width="4.2" stroke-linecap="round" d="M16.5 32v4M23.8 26.5v15M31.2 29.5v9M38.5 32v4"/>
+</svg>

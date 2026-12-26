@@ -15,3 +15,14 @@ test("same-origin health check and scripted conversation", async ({ page, reques
   }
   await expect(page.getByText("Customer · Frustrated")).toBeVisible();
 });
+
+test("shows the logo in the header and browser tab", async ({ page }) => {
+  await page.goto("/");
+  const icons = page.locator('head link[rel="icon"], head link[rel="apple-touch-icon"]');
+  await expect(icons).toHaveCount(3);
+  for (const link of await icons.all()) {
+    const response = await page.request.get(await link.getAttribute("href"));
+    expect(response.headers()["content-type"]).toMatch(/^image\//);
+  }
+  expect(await page.locator("header img").evaluate((image) => image.decode().then(() => image.naturalWidth))).toBeGreaterThan(0);
+});

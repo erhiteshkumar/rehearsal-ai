@@ -17,7 +17,6 @@ const PATHS = {
   muted: "M4 9.5v5h3.5L12 18V6L7.5 9.5H4Zm12 .5 4 4m0-4-4 4",
   spinner: "M12 3a9 9 0 1 0 9 9",
   stop: "M7 7h10v10H7z",
-  wave: "M4 10v4M8 7v10M12 4v16M16 7v10M20 10v4",
 };
 
 export type IconName = keyof typeof PATHS;

@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import scenario from "../../../../../scenarios/customer-support/delayed-order.json";
+import logo from "../../app/icon.svg";
 import Interview from "./Interview";
 import Live, { TURNS_URL } from "./Live";
 import Preview from "./Preview";
@@ -48,7 +49,7 @@ export default function Rehearsal() {
       <header className="border-b border-line">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
           <strong className="flex items-center gap-3 font-display text-xl tracking-tight">
-            <span className="rounded-lg bg-brand p-2 text-white"><Icon name="wave" /></span>
+            <img src={logo.src} alt="" width={36} height={36} />
             Rehearsal AI
           </strong>
           <div role="group" aria-label="Mode" className="flex flex-wrap gap-2 text-sm">
