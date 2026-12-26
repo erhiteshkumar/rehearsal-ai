@@ -12,6 +12,7 @@ dependencies = [
     "evaluation-engine",
     "sarvam-adapters",
     "contracts",
+    "pypdf>=5,<7",
 ]
 
 [tool.uv.sources]

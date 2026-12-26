@@ -1,0 +1,131 @@
+{
+  "resume": {
+    "summary": "Customer support specialist with three years of experience helping small businesses use payment software.",
+    "skills": [
+      "Freshdesk",
+      "Phone and chat support",
+      "Excel",
+      "Hindi",
+      "English"
+    ],
+    "work": [
+      {
+        "title": "Customer Support Specialist",
+        "organisation": "BlueKite Payments",
+        "period": "2023 to 2026",
+        "details": "Handled 40 phone and chat queries a day in Freshdesk. Cut average first response time from 9 hours to 3 by sorting tickets by urgency."
+      },
+      {
+        "title": "Support Associate",
+        "organisation": "Marigold Retail",
+        "period": "2022 to 2023",
+        "details": "Answered questions about orders and refunds, and trained two new team members."
+      }
+    ],
+    "projects": [
+      {
+        "title": "Saved reply library",
+        "organisation": null,
+        "period": "2025",
+        "details": "Wrote 25 saved replies for common payment problems, now used by the whole support team."
+      }
+    ],
+    "education": [
+      "BCom, Delhi University"
+    ]
+  },
+  "job": {
+    "title": "Customer Success Associate",
+    "requirements": [
+      {
+        "text": "Two or more years in customer support or customer success",
+        "must_have": true
+      },
+      {
+        "text": "Resolving customer issues by phone and chat",
+        "must_have": true
+      },
+      {
+        "text": "Using a helpdesk tool such as Freshdesk or Zendesk",
+        "must_have": true
+      },
+      {
+        "text": "Tracking customer satisfaction or response times",
+        "must_have": true
+      },
+      {
+        "text": "Onboarding new customers",
+        "must_have": true
+      },
+      {
+        "text": "Spoken Hindi and English",
+        "must_have": false
+      },
+      {
+        "text": "Writing help articles",
+        "must_have": false
+      }
+    ]
+  },
+  "match": {
+    "score": 79,
+    "evidence": [
+      {
+        "requirement": {
+          "text": "Two or more years in customer support or customer success",
+          "must_have": true
+        },
+        "result": "shown",
+        "quote": "Customer Support Specialist, BlueKite Payments, 2023 to 2026: Handled 40 phone and chat queries a day in Freshdesk. Cut average first response time from 9 hours to 3 by sorting tickets by urgency."
+      },
+      {
+        "requirement": {
+          "text": "Resolving customer issues by phone and chat",
+          "must_have": true
+        },
+        "result": "shown",
+        "quote": "Customer Support Specialist, BlueKite Payments, 2023 to 2026: Handled 40 phone and chat queries a day in Freshdesk. Cut average first response time from 9 hours to 3 by sorting tickets by urgency."
+      },
+      {
+        "requirement": {
+          "text": "Using a helpdesk tool such as Freshdesk or Zendesk",
+          "must_have": true
+        },
+        "result": "shown",
+        "quote": "Skills: Freshdesk, Phone and chat support, Excel, Hindi, English"
+      },
+      {
+        "requirement": {
+          "text": "Tracking customer satisfaction or response times",
+          "must_have": true
+        },
+        "result": "shown",
+        "quote": "Customer Support Specialist, BlueKite Payments, 2023 to 2026: Handled 40 phone and chat queries a day in Freshdesk. Cut average first response time from 9 hours to 3 by sorting tickets by urgency."
+      },
+      {
+        "requirement": {
+          "text": "Onboarding new customers",
+          "must_have": true
+        },
+        "result": "missing",
+        "quote": null
+      },
+      {
+        "requirement": {
+          "text": "Spoken Hindi and English",
+          "must_have": false
+        },
+        "result": "shown",
+        "quote": "Skills: Freshdesk, Phone and chat support, Excel, Hindi, English"
+      },
+      {
+        "requirement": {
+          "text": "Writing help articles",
+          "must_have": false
+        },
+        "result": "partly",
+        "quote": "Saved reply library, 2025: Wrote 25 saved replies for common payment problems, now used by the whole support team."
+      }
+    ]
+  }
+}

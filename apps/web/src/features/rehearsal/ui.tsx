@@ -40,3 +40,19 @@ export function ErrorMessage({ children }: { children: ReactNode }) {
     </p>
   );
 }
+
+export function ScoreRing({ score }: { score: number }) {
+  return (
+    <div className="relative size-32 shrink-0">
+      <svg aria-hidden="true" viewBox="0 0 36 36" fill="none" strokeWidth="3" className="size-full -rotate-90">
+        <circle cx="18" cy="18" r="16" className="stroke-stone-200" />
+        {score > 0 && <circle cx="18" cy="18" r="16" pathLength="100"
+          strokeDasharray={score < 100 ? `${score} 100` : undefined} className="stroke-brand" />}
+      </svg>
+      <p className="absolute inset-0 flex flex-col items-center justify-center">
+        <span className="font-display text-4xl font-bold">{score}</span>
+        <span className="text-sm text-muted">out of 100</span>
+      </p>
+    </div>
+  );
+}

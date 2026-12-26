@@ -1,6 +1,6 @@
 import re
 from decimal import Decimal
-from typing import Annotated, Literal, Self
+from typing import Annotated, Literal, Self, get_args
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
@@ -54,6 +54,83 @@ class Turn(BaseModel):
     reply: Text | None
 
 
+class MoodStyle(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    label: Text = Field(description="Name shown to the learner.")
+    tone: Text = Field(description="How the character behaves in this mood.")
+
+
+class Judgement(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    label: Text
+    question: Text
+
+
+class Judgements(BaseModel):
+    """Yes/no questions about each reply that decide how the mood moves."""
+
+    model_config = ConfigDict(extra="forbid")
+    acknowledgement: Judgement = Field(description="Lifts the lowest mood.")
+    next_step: Judgement = Field(description="Lifts the middle mood.")
+    dismissive: Judgement = Field(description="Lowers the mood.")
+    limits_broken: Judgement = Field(description="Blocks any lift. The learner's rules are added to it.")
+
+
+class Check(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+    id: Text
+    label: Text
+    question: Text
+    mistake: bool = Field(default=False, description="A yes from any reply loses the points.")
+    starter: Text | None = Field(default=None, description="Sentence with blanks that helps the learner add this.")
+
+
+class Criterion(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+    id: Text
+    label: Text
+    checks: list[Check] = Field(min_length=2, max_length=2)
+    drill: Text = Field(description="Exercise suggested when this is the weakest criterion.")
+
+
+class Playbook(BaseModel):
+    """How the character behaves and how the learner is coached."""
+
+    model_config = ConfigDict(extra="forbid")
+    character: Text = Field(description="What the AI plays, for example Customer.")
+    setting: Text
+    learner: Text = Field(description="What the learner plays, for example Agent.")
+    greeting: Text = Field(description="Unseen learner line that comes before the character's opening.")
+    moods: dict[Mood, MoodStyle]
+    judgements: Judgements
+    judge_sees_facts: bool = Field(default=False, description="Give the facts to the mood judgements too.")
+    dialogue_rules: list[Text] = Field(min_length=1)
+    criteria: list[Criterion] = Field(min_length=1)
+    opening_checks: list[Text] = Field(description="Checks that belong in the learner's first reply.")
+    implied_by: dict[Text, Text] = Field(description="Checks that another check also proves.")
+    coach: Text | None = Field(description=(
+        "Role for the AI that rewrites a reply. Without one, starters are added to the learner's own words."))
+    replies: int | None = Field(default=None, ge=1, le=6, description=(
+        "End after this many replies, whatever the mood. Otherwise end at the highest mood."))
+    closing: Text | None = Field(default=None, description="Extra rule for the character's last line.")
+    flawless_drill: Text
+
+    @model_validator(mode="after")
+    def check_ids(self) -> Self:
+        checks = [check.id for criterion in self.criteria for check in criterion.checks]
+        if len(set(checks)) != len(checks) or len({c.id for c in self.criteria}) != len(self.criteria):
+            raise ValueError("Criterion and check IDs must be unique.")
+        if unknown := {*self.opening_checks, *self.implied_by, *self.implied_by.values()} - set(checks):
+            raise ValueError(f"Unknown check IDs: {sorted(unknown)}")
+        if set(self.moods) != set(get_args(Mood)):
+            raise ValueError("Describe every mood.")
+        return self
+
+    @property
+    def checks(self) -> dict[str, Check]:
+        return {check.id: check for criterion in self.criteria for check in criterion.checks}
+
+
 class Scenario(BaseModel):
     model_config = ConfigDict(extra="forbid")
     id: Text
@@ -65,6 +142,7 @@ class Scenario(BaseModel):
         min_length=1, description="What the learner, as the agent, may and may not offer."
     )
     turns: list[Turn] = Field(min_length=1)
+    playbook: Playbook
 
     @model_validator(mode="after")
     def check_replies(self) -> Self:

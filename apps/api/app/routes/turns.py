@@ -4,14 +4,16 @@ import logging
 import os
 import secrets
 from collections.abc import Iterator
+from dataclasses import replace
 from pathlib import Path
 from typing import Annotated, Literal
 from uuid import UUID
 
 import httpx
-from contracts.scenario import Mood
+from contracts.scenario import Mood, Scenario
 from emotion_engine import THRESHOLD
 from evaluation_engine import Report, evaluate
+from evaluation_engine.resume import spoken_gaps
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, TypeAdapter
@@ -25,7 +27,7 @@ from app.routes.scenarios import delayed_order, get_scenarios_dir
 
 router = APIRouter()
 logger = logging.getLogger(__name__)
-SPEAKER = "shubh_hi_customer"
+SPEAKERS = {"hi-IN": "shubh_hi_customer", "en-IN": "zarina_en_conversation"}
 COOKIE = "rehearsal_client"
 REPORT = TypeAdapter(Report)
 
@@ -54,6 +56,11 @@ class Session(BaseModel):
     mood: Mood
     version: int
     finished: bool
+    scenario: Scenario | None = None  # Set only for a personal interview.
+
+
+def session_scenario(state: dict) -> Scenario:
+    return Scenario.model_validate(state["scenario"]) if state["scenario"] else delayed_order()
 
 
 class TurnResponse(Session):
@@ -152,7 +159,11 @@ def create_report(sid: UUID, owner: Owner, client: Annotated[httpx.Client, Depen
         return REPORT.validate_python(saved)
     body = None
     try:
-        report = evaluate(delayed_order(), [Line(**line) for line in state["history"]], api_key(), client=client)
+        scenario = session_scenario(state)
+        history = [Line(**line) for line in state["history"]]
+        report = evaluate(scenario, history, api_key(), client=client)
+        if state["scenario"]:
+            report = replace(report, not_mentioned=spoken_gaps(scenario, history, api_key(), client=client))
         body = REPORT.dump_python(report, mode="json")
         return report
     except SarvamError as error:
@@ -179,13 +190,15 @@ def create_spoken_turn(sid: UUID, version: Annotated[int, Query(ge=0)],
 def _take_turn(sid: UUID, version: int, reply: str | bytes, owner: sessions.Client,
                client: httpx.Client) -> TurnResponse:
     limits = enabled_limits()
-    scenario = delayed_order()
     state, lease = sessions.reserve(str(sid), version, owner, limits)
     completed = None
     try:
+        scenario = session_scenario(state)
+        most = scenario.playbook.replies or sessions.MAX_REPLIES
+        last = state["version"] + 1 >= most
         history = [Line(**line) for line in state["history"]]
         turn = run_turn(scenario, history, reply, state["mood"], api_key(),
-                        client=client, speaker=SPEAKER)
+                        client=client, speaker=SPEAKERS[scenario.language], last=last)
         if turn.speech_error:
             logger.warning("Live turn has no audio: %s", turn.speech_error)
         version = state["version"] + 1
@@ -199,7 +212,8 @@ def _take_turn(sid: UUID, version: int, reply: str | bytes, owner: sessions.Clie
                 model=turn.clip.model, is_fallback=turn.clip.is_fallback,
             ),
             timings_ms=turn.timings_ms,
-            finished=turn.change.mood == "Relieved" or version >= sessions.MAX_REPLIES,
+            finished=last or (scenario.playbook.replies is None and turn.change.mood == "Relieved"),
+            scenario=state["scenario"],
         )
         completed = result.model_dump(include={"history", "mood", "finished"})
         return result

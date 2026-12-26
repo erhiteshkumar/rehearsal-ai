@@ -2,12 +2,13 @@
 
 import { useEffect, useState } from "react";
 import scenario from "../../../../../scenarios/customer-support/delayed-order.json";
+import Interview from "./Interview";
 import Live, { TURNS_URL } from "./Live";
 import Preview from "./Preview";
 import VoiceLab from "./VoiceLab";
 import { Icon, primary, secondary } from "./ui";
 
-type Mode = "preview" | "quick" | "live" | "voicelab";
+type Mode = "preview" | "quick" | "live" | "interview" | "voicelab";
 type Availability = { live: boolean; samples: number };
 
 const UNAVAILABLE: Availability = { live: false, samples: 0 };
@@ -17,8 +18,11 @@ export default function Rehearsal() {
   // null while checking. The scripted preview never depends on the answer.
   const [available, setAvailable] = useState<Availability | null>(null);
 
-  // A shared link can open the blind test directly.
-  useEffect(() => { if (window.location.hash === "#voicelab") setMode("voicelab"); }, []);
+  // A shared link can open these two directly.
+  useEffect(() => {
+    const linked = window.location.hash.slice(1);
+    if (linked === "voicelab" || linked === "interview") setMode(linked);
+  }, []);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -35,6 +39,7 @@ export default function Rehearsal() {
     { id: "preview", label: "Scripted preview", disabled: false },
     { id: "quick", label: "Judge Quick-Test", disabled: !available?.live || !available.samples },
     { id: "live", label: "Live conversation", disabled: !available?.live },
+    { id: "interview", label: "Resume interview", disabled: false },
     { id: "voicelab", label: "VoiceLab", disabled: false },
   ];
 
@@ -69,6 +74,11 @@ export default function Rehearsal() {
             <>
               <Title eyebrow="Voice comparison / Hindi + Hinglish" title="VoiceLab">Hear the same line in two hidden voices, then find out which was which.</Title>
               <VoiceLab />
+            </>
+          ) : mode === "interview" ? (
+            <>
+              <Title eyebrow="Job interview / English" title="Resume interview">Add your resume and a job you want, then practise the interview out loud.</Title>
+              <Interview live={available?.live ?? false} onPreview={() => setMode("preview")} />
             </>
           ) : (
             <>

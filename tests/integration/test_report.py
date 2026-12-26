@@ -3,13 +3,13 @@ import sqlite3
 
 import pytest
 from app import sessions
-from evaluation_engine import CHECKS
+from app.routes.scenarios import delayed_order
 from test_turns import Browser, body, browser, sarvam  # noqa: F401  (shared fixtures)
 
 
 @pytest.fixture
 def finished(browser, sarvam):  # noqa: F811
-    sarvam.scores |= dict.fromkeys(CHECKS, 0.9) | {"wrong_facts": 0.1, "breaks_rules": 0.1}
+    sarvam.scores |= dict.fromkeys(delayed_order().playbook.checks, 0.9) | {"wrong_facts": 0.1, "breaks_rules": 0.1}
     sarvam.answer = "Sorry, आपको wait करना पड़ा।"
     assert browser.post(body()).status_code == 200
     assert browser.request("POST", browser.url + "/finish").status_code == 200

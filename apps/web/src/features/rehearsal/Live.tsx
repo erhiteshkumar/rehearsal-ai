@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import scenario from "../../../../../scenarios/customer-support/delayed-order.json";
+import delayedOrder from "../../../../../scenarios/customer-support/delayed-order.json";
 import { playbackEnded } from "./playback";
 import { MoodPath } from "./Mood";
 import Report, { type Line, type ReportData } from "./Report";
@@ -13,9 +13,7 @@ import { card, danger, ErrorMessage, Icon, primary, secondary } from "./ui";
 export const TURNS_URL = "/api/scenarios/delayed-order/turns";
 const SAMPLES_URL = "/api/scenarios/delayed-order/samples";
 
-const { agent_limits: limits, facts, persona, turns } = scenario;
-const agentFacts = facts.filter((fact) => fact.agent_only);
-const sampleReplies = turns.flatMap((turn) => turn.reply ?? []);
+const sampleReplies = delayedOrder.turns.flatMap((turn) => turn.reply ?? []);
 const MAX_LENGTH = 500;
 
 type Session = {
@@ -24,6 +22,7 @@ type Session = {
   mood: string;
   history: Line[];
   finished: boolean;
+  scenario?: typeof delayedOrder | null; // Set only for a personal interview.
 };
 
 type TurnResult = Session & {
@@ -36,11 +35,30 @@ type TurnResult = Session & {
   timings_ms: Record<string, number>;
 };
 
-const REASONS: Record<string, string> = {
-  improved: "Your reply helped.",
-  worsened: "That reply came across as dismissive.",
-  limits_broken: "That reply went beyond what you may offer, so it earned no trust.",
-  unchanged: "The customer still needs more from you.",
+type Copy = { role: string; privacy: string; placeholder: string; reasons: Record<string, string> };
+
+const SUPPORT: Copy = {
+  role: "You are the support agent",
+  privacy: "Use fictional details only. Replies go to Sarvam. Your session expires after an hour.",
+  placeholder: "Type in Hindi, Hinglish or English",
+  reasons: {
+    improved: "Your reply helped.",
+    worsened: "That reply came across as dismissive.",
+    limits_broken: "That reply went beyond what you may offer, so it earned no trust.",
+    unchanged: "The customer still needs more from you.",
+  },
+};
+
+const INTERVIEW: Copy = {
+  role: "You are the candidate",
+  privacy: "Leave out private details. Replies go to Sarvam. Your session expires after an hour.",
+  placeholder: "Type your answer in English",
+  reasons: {
+    improved: "Your answer helped.",
+    worsened: "That answer seemed to avoid the question.",
+    limits_broken: "That answer did not seem to match your resume, so it earned no trust.",
+    unchanged: "The interviewer needs a more direct or specific answer.",
+  },
 };
 
 const STAGES: [string, string][] = [
@@ -50,7 +68,8 @@ const STAGES: [string, string][] = [
   ["speech", "Voice"],
 ];
 
-const SESSION_KEY = "delayed-order-session";
+const SUPPORT_KEY = "delayed-order-session";
+export const INTERVIEW_KEY = "interview-session";
 const SESSIONS = "/api/sessions";
 /** Play a clip and wait for it to end. */
 async function play(clip: Blob, signal: AbortSignal) {
@@ -63,8 +82,17 @@ async function play(clip: Blob, signal: AbortSignal) {
 
 const seconds = (ms: number) => `${(ms / 1000).toFixed(1)} s`;
 
+type Props = {
+  samples?: number;
+  interview?: { id: string; stage: string };
+  onPreview: () => void;
+  onLeave?: () => void;
+};
+
 /** A live conversation. With `samples`, it first plays that many recorded replies by itself. */
-export default function Live({ samples = 0, onPreview }: { samples?: number; onPreview: () => void }) {
+export default function Live({ samples = 0, interview, onPreview, onLeave }: Props) {
+  const key = interview ? INTERVIEW_KEY : SUPPORT_KEY;
+  const copy = interview ? INTERVIEW : SUPPORT;
   /** Begin again: rerun the Quick-Test, or open a conversation. */
   const begin = (id: string | null) => void (samples ? runQuickTest() : openSession(id));
 
@@ -92,18 +120,20 @@ export default function Live({ samples = 0, onPreview }: { samples?: number; onP
     setBusy(true);
     setError("");
     try {
-      const response = await fetch(id ? SESSIONS + "/" + id : SESSIONS, {
-        method: id ? "GET" : "POST", signal: controller.signal, cache: "no-store",
-      });
+      const init: RequestInit = { signal: controller.signal, cache: "no-store" };
+      const response = await (id ? fetch(`${SESSIONS}/${id}`, init)
+        : interview ? fetch(`/api/interviews/${interview.id}/sessions`, {
+          ...init, method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ stage: interview.stage }),
+        }) : fetch(SESSIONS, { ...init, method: "POST" }));
       if (response.status === 404 && id) {
-        sessionStorage.removeItem(SESSION_KEY);
+        sessionStorage.removeItem(key);
         setSession(null);
         throw new Error("Session expired. Start a new conversation.");
       }
       const data = await response.json();
       if (!response.ok) throw new Error(data.detail || "Unable to open session.");
       if (controller.signal.aborted) return null;
-      if (!samples) sessionStorage.setItem(SESSION_KEY, data.id);
+      if (!samples) sessionStorage.setItem(key, data.id);
       setSession(data);
       setResult(null);
       setReport(null);
@@ -120,7 +150,7 @@ export default function Live({ samples = 0, onPreview }: { samples?: number; onP
   }
 
   useEffect(() => {
-    begin(sessionStorage.getItem(SESSION_KEY));
+    begin(sessionStorage.getItem(key));
     return () => {
       quickTest.current?.abort();
       request.current?.abort();
@@ -142,10 +172,10 @@ export default function Live({ samples = 0, onPreview }: { samples?: number; onP
         setProgress({ text: `Playing sample reply ${number} of ${samples}`, step: number * 2 - 2 });
         await play(clip, signal);
         if (signal.aborted) return;
-        setProgress({ text: `Waiting for ${persona.name}…`, step: number * 2 - 1 });
+        setProgress({ text: `Waiting for ${delayedOrder.persona.name}…`, step: number * 2 - 1 });
         current = await takeTurn(current, clip);
         if (!current || signal.aborted) break;
-        setProgress({ text: `${persona.name} is replying`, step: number * 2 - 1 });
+        setProgress({ text: `${delayedOrder.persona.name} is replying`, step: number * 2 - 1 });
         // Let React render the new audio player before listening to it.
         await new Promise((resolve) => setTimeout(resolve, 50));
         if (voice.current) await playbackEnded(voice.current, signal);
@@ -254,16 +284,23 @@ export default function Live({ samples = 0, onPreview }: { samples?: number; onP
     <div className={`mt-8 max-w-3xl ${card}`}>
       {busy ? <p className="flex items-center gap-3"><Icon name="spinner" className="text-brand" />Opening conversation…</p> : <>
         <ErrorMessage>{error}</ErrorMessage>
-        <button type="button" onClick={() => begin(sessionStorage.getItem(SESSION_KEY))} className={`mt-4 ${primary}`}>Try again</button>
+        <div className="mt-4 flex flex-wrap gap-3">
+          <button type="button" onClick={() => begin(sessionStorage.getItem(key))} className={primary}>Try again</button>
+          {onLeave && <button type="button" onClick={onLeave} className={secondary}>Choose another stage</button>}
+        </div>
       </>}
     </div>
   );
 
   const { mood, finished, history: lines } = session;
-  const sample = sampleReplies[session.version];
+  const { agent_limits: limits, facts, language, persona, playbook } = session.scenario ?? delayedOrder;
+  const agentFacts = facts.filter((fact) => fact.agent_only);
+  const moodNames = playbook.moods;
+  const sample = interview ? undefined : sampleReplies[session.version];
 
   if (report) return (
-    <Report report={report} mood={mood} customer={persona.name} history={lines} onRestart={() => begin(null)} />
+    <Report report={report} mood={mood} moodNames={moodNames} customer={persona.name} history={lines}
+      onRestart={() => begin(null)} onLeave={onLeave} guided={!!interview} />
   );
 
   return (
@@ -289,7 +326,7 @@ export default function Live({ samples = 0, onPreview }: { samples?: number; onP
       <div className="mt-6 grid gap-5 lg:grid-cols-12 lg:grid-rows-[auto_1fr] lg:gap-6">
         <div className="space-y-5 lg:col-span-5 lg:col-start-8 lg:row-start-1">
           <section aria-label="Your role" className={card}>
-            <h2 className="font-display text-xl font-semibold">You are the support agent</h2>
+            <h2 className="font-display text-xl font-semibold">{copy.role}</h2>
             <ul className="mt-3 list-disc space-y-1 pl-5">
               {limits.map((limit) => <li key={limit}>{limit}</li>)}
             </ul>
@@ -303,13 +340,12 @@ export default function Live({ samples = 0, onPreview }: { samples?: number; onP
                 </dl>
               </div>
             )}
-            <p className="mt-4 text-sm text-muted">Use fictional details only. Replies go to Sarvam.
-              Your session expires after an hour.</p>
+            <p className="mt-4 text-sm text-muted">{copy.privacy}</p>
           </section>
-          <section aria-label="Customer mood" className={card}>
-            <p className="font-display text-xl font-semibold" role="status">{persona.name} · {mood}</p>
-            <MoodPath mood={mood} />
-            {result && <p className="mt-4">{REASONS[result.reason]}</p>}
+          <section aria-label={`${playbook.character} mood`} className={card}>
+            <p className="font-display text-xl font-semibold" role="status">{persona.name} · {moodNames[mood as keyof typeof moodNames].label}</p>
+            <MoodPath mood={mood} names={moodNames} />
+            {result && <p className="mt-4">{copy.reasons[result.reason]}</p>}
           </section>
         </div>
 
@@ -321,7 +357,7 @@ export default function Live({ samples = 0, onPreview }: { samples?: number; onP
                 <span className={`text-sm font-semibold ${line.speaker === "customer" ? "text-teal-200" : "text-brand"}`}>
                   {line.speaker === "customer" ? persona.name : "You"}
                 </span>
-                <p lang={line.speaker === "customer" ? "hi" : undefined} className="mt-1 text-lg leading-relaxed break-words">{line.text}</p>
+                <p lang={line.speaker === "customer" ? language.split("-")[0] : undefined} className="mt-1 text-lg leading-relaxed break-words">{line.text}</p>
               </li>
             ))}
           </ol>
@@ -346,7 +382,7 @@ export default function Live({ samples = 0, onPreview }: { samples?: number; onP
           {error && <ErrorMessage>{error}</ErrorMessage>}
           {progress ? null : finished ? (
             <div className={`mt-5 ${card}`}>
-              {mood === "Relieved" ? (
+              {interview ? <p className="font-medium">The interview is over. See how you did.</p> : mood === "Relieved" ? (
                 <p className="flex items-center gap-3 rounded-lg border border-relieved/30 bg-relieved-wash px-4 py-3 font-medium text-relieved">
                   <Icon name="check" /><span>{persona.name} is relieved. Well done.</span>
                 </p>
@@ -358,6 +394,7 @@ export default function Live({ samples = 0, onPreview }: { samples?: number; onP
                   </button>
                 )}
                 <button type="button" disabled={busy} onClick={() => begin(null)} className={secondary}>Start again</button>
+                {onLeave && <button type="button" disabled={busy} onClick={onLeave} className={secondary}>Choose another stage</button>}
               </div>
             </div>
           ) : limited ? null : (
@@ -393,7 +430,7 @@ export default function Live({ samples = 0, onPreview }: { samples?: number; onP
               <form onSubmit={send} className="mt-6">
                 <label htmlFor="reply" className="font-semibold">Or type your reply</label>
                 <textarea id="reply" ref={input} rows={3} maxLength={MAX_LENGTH} value={reply} readOnly={busy}
-                  onChange={(event) => setReply(event.target.value)} placeholder="Type in Hindi, Hinglish or English"
+                  onChange={(event) => setReply(event.target.value)} placeholder={copy.placeholder}
                   className="mt-2 block w-full rounded-lg border border-edge bg-white p-3 placeholder:text-muted read-only:bg-well read-only:text-muted" />
                 <div className="mt-4 flex flex-wrap gap-3">
                   <button type="submit" disabled={busy || recorder.recording || !reply.trim()} className={primary}>
@@ -419,7 +456,7 @@ export default function Live({ samples = 0, onPreview }: { samples?: number; onP
 
         {result && (
           <div className="lg:col-span-5 lg:col-start-8 lg:row-start-2">
-            <Scores probabilities={result.probabilities} threshold={result.threshold} />
+            <Scores judgements={playbook.judgements} probabilities={result.probabilities} threshold={result.threshold} />
           </div>
         )}
       </div>

@@ -3,13 +3,15 @@ from pathlib import Path
 
 import httpx
 import pytest
-from evaluation_engine import CHAT_TIMEOUT, CHECKS, CRITERIA, FLAWLESS_DRILL, PRISM_TIMEOUT, evaluate
+from evaluation_engine import CHAT_TIMEOUT, PRISM_TIMEOUT, evaluate
 from sarvam_adapters.translate import SarvamError
 from scenario_engine import load_scenario
 from voice_engine import Line
 
 PATH = Path(__file__).resolve().parents[2] / "scenarios/customer-support/delayed-order.json"
 SCENARIO = load_scenario(PATH)
+CRITERIA, CHECKS = SCENARIO.playbook.criteria, SCENARIO.playbook.checks
+FLAWLESS_DRILL = SCENARIO.playbook.flawless_drill
 FIRST, SECOND = (turn.reply for turn in SCENARIO.turns[:2])
 OPENING, ANSWER, THANKS = (turn.speech for turn in SCENARIO.turns)
 BETTER = "RH-2048 mil gaya. Main courier se check karke aaj 5 baje tak update dunga."

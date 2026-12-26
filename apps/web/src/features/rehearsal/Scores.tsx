@@ -1,27 +1,22 @@
 import { card } from "./ui";
 
-const LABELS: [string, string][] = [
-  ["acknowledgement", "Acknowledged the problem"],
-  ["next_step", "Gave a clear next step"],
-  ["dismissive", "Was dismissive"],
-  ["limits_broken", "Broke a rule"],
-];
-
 const NEGATIVE = new Set(["dismissive", "limits_broken"]);
 
 // Round down, so a score just under the cut-off never appears to reach it.
 const percent = (value: number) => Math.floor(value * 100 + 1e-6);
 
 /** How Prism judged the learner's latest reply. */
-export default function Scores({ probabilities, threshold }: { probabilities: Record<string, number>; threshold: number }) {
-  const scores = LABELS.filter(([id]) => id in probabilities);
+export default function Scores({ judgements, probabilities, threshold }: {
+  judgements: Record<string, { label: string }>; probabilities: Record<string, number>; threshold: number;
+}) {
+  const scores = Object.entries(judgements).filter(([id]) => id in probabilities);
   if (!scores.length) return null;
   return (
     <section aria-label="Prism scores" className={card}>
       <h2 className="font-display text-xl font-semibold">How Sarvam Prism judged your reply</h2>
       <p className="mt-1 text-sm text-muted">Estimated probability of each. {percent(threshold)}% or more counts.</p>
       <dl className="mt-4 space-y-3 text-sm">
-        {scores.map(([id, label]) => {
+        {scores.map(([id, { label }]) => {
           const value = probabilities[id];
           const counts = value >= threshold;
           const colour = !counts ? "bg-edge" : NEGATIVE.has(id) ? "bg-danger" : "bg-brand";

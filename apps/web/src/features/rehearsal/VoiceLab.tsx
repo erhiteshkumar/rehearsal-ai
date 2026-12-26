@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import scenario from "../../../../../scenarios/customer-support/delayed-order.json";
 import { MoodBadge } from "./Mood";
 import VoiceResults, { type Round } from "./VoiceResults";
 import { card, ErrorMessage, Icon, primary, secondary } from "./ui";
@@ -136,7 +137,7 @@ function BlindTest({ pair, number, total, left, onVote, onNext }: TestProps) {
         <p className="text-sm text-muted">Pair {number} of {total}</p>
       </div>
       <div className={`mt-4 ${card}`}>
-        <p>Meant to sound <MoodBadge mood={pair.intent} /></p>
+        <p>Meant to sound <MoodBadge names={scenario.playbook.moods} mood={pair.intent} /></p>
         <p lang="hi" className="mt-3 text-xl leading-relaxed break-words">{pair.text}</p>
       </div>
       {error && <ErrorMessage>{error}</ErrorMessage>}

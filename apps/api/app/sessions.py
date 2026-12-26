@@ -53,7 +53,12 @@ _SCHEMA = """
 CREATE TABLE IF NOT EXISTS sessions (
     id TEXT PRIMARY KEY, owner TEXT NOT NULL, created REAL NOT NULL,
     history TEXT NOT NULL, mood TEXT NOT NULL, version INTEGER DEFAULT 0,
-    finished INTEGER DEFAULT 0, lease TEXT, busy_until REAL DEFAULT 0
+    finished INTEGER DEFAULT 0, lease TEXT, busy_until REAL DEFAULT 0,
+    scenario TEXT
+);
+CREATE TABLE IF NOT EXISTS interviews (
+    id TEXT PRIMARY KEY, owner TEXT NOT NULL, created REAL NOT NULL,
+    calls INTEGER DEFAULT 0, body TEXT NOT NULL
 );
 CREATE TABLE IF NOT EXISTS usage (
     id INTEGER PRIMARY KEY CHECK (id=1), attempts INTEGER, reserved INTEGER
@@ -78,12 +83,16 @@ def transaction():
         with closing(sqlite3.connect(path, timeout=5)) as db:
             db.row_factory = sqlite3.Row
             db.executescript(_SCHEMA)
+            # Databases created before interviews lack this column.
+            if "scenario" not in {row["name"] for row in db.execute("PRAGMA table_info(sessions)")}:
+                db.execute("ALTER TABLE sessions ADD COLUMN scenario TEXT")
             # Expiry must commit even when a subsequent read returns 404.
             with db:
                 now = time.time()
                 db.execute("DELETE FROM events WHERE at <= ?", (now - HOUR,))
                 db.execute("DELETE FROM sessions WHERE created <= ? AND busy_until <= ?",
                            (now - HOUR, now))
+                db.execute("DELETE FROM interviews WHERE created <= ?", (now - HOUR,))
                 db.execute("DELETE FROM reports WHERE session NOT IN (SELECT id FROM sessions)")
             with db:
                 db.execute("BEGIN IMMEDIATE")
@@ -105,14 +114,15 @@ def blocked(db, client: Client, limits: Limits, kind="turn") -> bool:
     return counts[0] >= factor * limits.hourly or counts[1] >= factor * limits.peer_hourly
 
 
-def start(client: Client, limits: Limits, opening):
+def start(client: Client, limits: Limits, opening, scenario=None):
+    """`scenario` holds a personal interview as JSON. Without it, the session uses the delayed order."""
     with transaction() as (db, now):
         if blocked(db, client, limits) or blocked(db, client, limits, "start"):
             raise HTTPException(429, "Live usage limit reached. Use the scripted preview.")
         sid = str(uuid4())
         history = [{"speaker": "customer", "text": opening.speech}]
-        db.execute("INSERT INTO sessions(id,owner,created,history,mood) VALUES (?,?,?,?,?)",
-                   (sid, client.owner, now, json.dumps(history), opening.mood))
+        db.execute("INSERT INTO sessions(id,owner,created,history,mood,scenario) VALUES (?,?,?,?,?,?)",
+                   (sid, client.owner, now, json.dumps(history), opening.mood, scenario))
         db.execute("INSERT INTO events VALUES (?,?,?,'start')", (now, client.owner, client.peer))
         return read(db, sid, client)
 
@@ -122,7 +132,8 @@ def read(db, sid: str, client: Client):
     if not row:
         raise HTTPException(404, "Session not found or expired.")
     return dict(id=sid, history=json.loads(row["history"]), mood=row["mood"],
-                version=row["version"], finished=bool(row["finished"]))
+                version=row["version"], finished=bool(row["finished"]),
+                scenario=json.loads(row["scenario"]) if row["scenario"] else None)
 
 
 def reserve(sid: str, version: int, client: Client, limits: Limits):
@@ -184,3 +195,47 @@ def finish(sid: str, client: Client):
         if not changed.rowcount:
             raise HTTPException(409, "A reply is already being processed.")
         return read(db, sid, client)
+
+
+MAX_SETUP_CALLS = 6  # Billable steps after the upload, such as reading the job again.
+
+
+def start_interview(client: Client, limits: Limits, body: dict) -> str:
+    """Store a new interview and count its upload as one live attempt."""
+    with transaction() as (db, now):
+        if blocked(db, client, limits):
+            raise HTTPException(429, "Live usage limit reached. Try the sample resume.")
+        db.execute("UPDATE usage SET attempts=attempts+1, reserved=reserved+?", (limits.reserve,))
+        db.execute("INSERT INTO events VALUES (?,?,?,'turn')", (now, client.owner, client.peer))
+        iid = str(uuid4())
+        db.execute("INSERT INTO interviews(id,owner,created,body) VALUES (?,?,?,?)",
+                   (iid, client.owner, now, json.dumps(body)))
+        return iid
+
+
+def _interview(db, iid: str, client: Client):
+    row = db.execute("SELECT * FROM interviews WHERE id=? AND owner=?", (iid, client.owner)).fetchone()
+    if not row:
+        raise HTTPException(404, "This interview has expired. Upload the resume again.")
+    return row
+
+
+def read_interview(iid: str, client: Client) -> dict:
+    with transaction() as (db, _):
+        return json.loads(_interview(db, iid, client)["body"])
+
+
+def spend_setup_call(iid: str, client: Client) -> None:
+    """The upload already reserved credits for these calls, so cap how often they run."""
+    with transaction() as (db, _):
+        row = _interview(db, iid, client)
+        if row["calls"] >= MAX_SETUP_CALLS:
+            raise HTTPException(429, "Too many changes to this interview. Upload the resume again.")
+        db.execute("UPDATE interviews SET calls=calls+1 WHERE id=?", (iid,))
+
+
+def update_interview(iid: str, client: Client, **changes) -> dict:
+    with transaction() as (db, _):
+        body = json.loads(_interview(db, iid, client)["body"]) | changes
+        db.execute("UPDATE interviews SET body=? WHERE id=?", (json.dumps(body), iid))
+        return body

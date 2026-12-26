@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react";
-import { MoodBadge } from "./Mood";
-import { card, Icon, primary } from "./ui";
+import { MoodBadge, type MoodNames } from "./Mood";
+import { card, Icon, primary, ScoreRing, secondary } from "./ui";
 
 export type Line = { speaker: "customer" | "agent"; text: string };
 type Quote = { reply: number; text: string };
@@ -19,15 +19,20 @@ export type ReportData = {
   criteria: Criterion[];
   improvement: { original: Quote; text: string; adds: string[] } | null;
   drill: string;
+  not_mentioned?: string[];
 };
 
-type Props = { report: ReportData; mood: string; customer: string; history: Line[]; onRestart: () => void };
+type Props = {
+  report: ReportData; mood: string; moodNames: MoodNames; customer: string; history: Line[];
+  onRestart: () => void; onLeave?: () => void;
+  guided?: boolean; // The suggestion is the learner's own words plus blanks, not an AI rewrite.
+};
 
 const heading = "font-display text-xl font-semibold";
 
 /** Coaching for a finished conversation. Every quote is the learner's own words. */
-export default function Report({ report, mood, customer, history, onRestart }: Props) {
-  const { score, points, max_points: total, criteria, improvement, drill } = report;
+export default function Report({ report, mood, moodNames, customer, history, onRestart, onLeave, guided }: Props) {
+  const { score, points, max_points: total, criteria, improvement, drill, not_mentioned: gaps = [] } = report;
   const replies = history.filter((line) => line.speaker === "agent").length;
   const title = useRef<HTMLHeadingElement>(null);
   // The report replaces the conversation, so move keyboard and screen reader users to its start.
@@ -36,23 +41,16 @@ export default function Report({ report, mood, customer, history, onRestart }: P
   return (
     <div className="mt-6 space-y-6">
       <section aria-label="Score" className={`flex flex-wrap items-center gap-x-8 gap-y-5 ${card}`}>
-        <div className="relative size-32 shrink-0">
-          <svg aria-hidden="true" viewBox="0 0 36 36" fill="none" strokeWidth="3" className="size-full -rotate-90">
-            <circle cx="18" cy="18" r="16" className="stroke-stone-200" />
-            {score > 0 && <circle cx="18" cy="18" r="16" pathLength="100"
-              strokeDasharray={score < 100 ? `${score} 100` : undefined} className="stroke-brand" />}
-          </svg>
-          <p className="absolute inset-0 flex flex-col items-center justify-center">
-            <span className="font-display text-4xl font-bold">{score}</span>
-            <span className="text-sm text-muted">out of 100</span>
-          </p>
-        </div>
+        <ScoreRing score={score} />
         <div className="min-w-0 flex-1 basis-56">
           <h2 ref={title} tabIndex={-1} className="font-display text-2xl font-bold tracking-tight outline-none">Your coaching report</h2>
           <p className="mt-2">{points} of {total} points from {replies} {replies === 1 ? "reply" : "replies"}</p>
-          <p className="mt-3">{customer} ended <MoodBadge mood={mood} /></p>
+          <p className="mt-3">{customer} ended <MoodBadge mood={mood} names={moodNames} /></p>
         </div>
-        <button type="button" onClick={onRestart} className={primary}>Start again</button>
+        <div className="flex flex-wrap gap-3">
+          <button type="button" onClick={onRestart} className={primary}>Start again</button>
+          {onLeave && <button type="button" onClick={onLeave} className={secondary}>Choose another stage</button>}
+        </div>
       </section>
 
       <div className="grid gap-6 lg:grid-cols-12">
@@ -72,20 +70,32 @@ export default function Report({ report, mood, customer, history, onRestart }: P
                 <p className="mt-4 text-sm text-muted">What you said in reply {improvement.original.reply}</p>
                 <blockquote className="mt-1 rounded-lg border border-line bg-well p-4 break-words">{improvement.original.text}</blockquote>
                 <p className="mt-4 text-sm font-semibold text-brand">
-                  {improvement.adds.length > 0 ? "Stronger reply" : "Another way to say it"}, written by AI
+                  {guided ? "Your reply, with blanks to fill in"
+                    : `${improvement.adds.length > 0 ? "Stronger reply" : "Another way to say it"}, written by AI`}
                 </p>
                 <p className="mt-1 rounded-lg border border-relieved/30 bg-relieved-wash p-4 break-words">{improvement.text}</p>
+                {guided && <p className="mt-2 font-medium">Fill in the blanks with what really happened.</p>}
                 {improvement.adds.length > 0 ? (
                   <>
-                    <p className="mt-4 text-sm text-muted">What it puts right</p>
+                    <p className="mt-4 text-sm text-muted">{guided ? "What the blanks add" : "What it puts right"}</p>
                     <ul className="mt-1 space-y-1">{improvement.adds.map((label) => <Tick key={label} met>{label}</Tick>)}</ul>
                   </>
                 ) : <p className="mt-4 text-sm text-muted">You missed nothing, so there is nothing to put right.</p>}
               </>
             ) : (
-              <p className="mt-3">No suggestion is available this time. Your scores are not affected.</p>
+              <p className="mt-3">
+                {guided ? "There is nothing to add to a reply this time." : "No suggestion is available this time. Your scores are not affected."}
+              </p>
             )}
           </section>
+
+          {gaps.length > 0 && (
+            <section aria-label="Job requirements you did not mention" className={card}>
+              <h2 className={heading}>Job requirements you did not mention</h2>
+              <ul className="mt-3 list-disc space-y-1 pl-5">{gaps.map((gap) => <li key={gap}>{gap}</li>)}</ul>
+              <p className="mt-3 text-sm text-muted">One interview cannot cover everything. Have a real example ready for each.</p>
+            </section>
+          )}
 
           <section aria-label="Next exercise" className="rounded-xl bg-stage p-5 text-white">
             <h2 className={heading}>Next exercise</h2>

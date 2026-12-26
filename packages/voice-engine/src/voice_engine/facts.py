@@ -33,6 +33,8 @@ def restore_order_id(scenario: Scenario, text: str) -> str:
 
 def check_facts(scenario: Scenario, reply: str, text: str) -> None:
     facts = {f.id: f.value for f in scenario.facts if not f.agent_only}
+    if not facts.keys() & {"order_id", "order_value"}:
+        return  # Nothing exact to protect, and years or tool versions are normal in an interview.
     expected_id = facts.get("order_id")
     expected_amount = fact_tokens("order_value", facts.get("order_value", ""))
     text = unicodedata.normalize("NFKC", text)

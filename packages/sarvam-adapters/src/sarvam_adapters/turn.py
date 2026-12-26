@@ -35,13 +35,14 @@ def _post(
     return data
 
 
-def transcribe(audio: bytes, key: str | None, *, client: httpx.Client, timeout: float = 30) -> str:
+def transcribe(audio: bytes, key: str | None, *, client: httpx.Client, timeout: float = 30,
+               language_code: str = "hi-IN") -> str:
     if not audio:
         raise SarvamError("Missing audio.")
     data = _post(
         client, key, "/speech-to-text", timeout=timeout,
         files={"file": ("turn.wav", audio, "audio/wav")},
-        data={"model": "saaras:v4", "language_code": "hi-IN", "mode": "codemix"},
+        data={"model": "saaras:v4", "language_code": language_code, "mode": "codemix"},
     )
     transcript = data.get("transcript")
     if not isinstance(transcript, str):
@@ -86,13 +87,14 @@ def chat_reply(
     client: httpx.Client,
     timeout: float = 30,
     model: str = "sarvam-105b",
+    max_tokens: int = 512,
 ) -> str:
     """Return one complete Sarvam 105B message."""
     data = _post(client, key, "/v2/chat/completions", timeout=timeout, json={
         "model": model,
         "messages": messages,
         "reasoning_effort": None,
-        "max_tokens": 512,
+        "max_tokens": max_tokens,
     })
     try:
         choice = data["choices"][0]

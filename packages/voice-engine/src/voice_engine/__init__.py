@@ -21,12 +21,6 @@ CHAT_TIMEOUT = 9
 CHAT_MODEL = "sarvam-105b-conversations"  # The 105B variant tuned for real-time dialogue.
 LIVE_FLASH = replace(FLASH, timeout=8)
 
-TONES: dict[Mood, str] = {
-    "Frustrated": "You are angry and impatient, but never abusive.",
-    "Neutral": "You have calmed down and want to know exactly what happens next.",
-    "Relieved": "You are relieved and thankful. Close the conversation politely.",
-}
-
 
 @dataclass(frozen=True)
 class Line:
@@ -54,27 +48,32 @@ def run_turn(
     *,
     client: httpx.Client,
     speaker: str,
+    last: bool = False,
     models: Sequence[SpeechModel] = (LIVE_FLASH,),
 ) -> CustomerTurn:
     """Judge the learner's reply, answer in character and speak the answer.
 
     A spoken `reply` is WAV audio and is transcribed first.
+    `last` marks the learner's final reply, so the character can close.
     `history` starts and ends with a customer line. Failed speech still returns the text.
     """
     timings: dict[str, int] = {}
     if isinstance(reply, bytes):
         audio = reply
         reply = restore_order_id(scenario, _timed(timings, "transcription", lambda: transcribe(
-            audio, key, client=client, timeout=LISTEN_TIMEOUT,
+            audio, key, client=client, timeout=LISTEN_TIMEOUT, language_code=scenario.language,
         )))
+    # Some judgements compare the reply with the facts, such as a resume.
+    known = ("Facts:\n" + "\n".join(f"- {fact.label}: {fact.value}" for fact in scenario.facts) + "\n\n"
+             if scenario.playbook.judge_sees_facts else "")
     probabilities = _timed(timings, "decision", lambda: yes_probabilities(
-        f"Customer: {history[-1].text}\nAgent's latest reply: {reply}",
+        f"{known}{scenario.playbook.character}: {history[-1].text}\n{scenario.playbook.learner}'s latest reply: {reply}",
         mood_questions(scenario), key, client=client, timeout=PRISM_TIMEOUT,
     ))
     change = next_mood(mood, probabilities)
 
     text = restore_order_id(scenario, _timed(timings, "dialogue", lambda: chat_reply(
-        _messages(scenario, history, reply, change.mood), key,
+        _messages(scenario, history, reply, change.mood, last), key,
         client=client, timeout=CHAT_TIMEOUT, model=CHAT_MODEL,
     )))
     check_facts(scenario, reply, text)
@@ -102,27 +101,26 @@ def _customer_facts(scenario: Scenario) -> list[Fact]:
     return [fact for fact in scenario.facts if not fact.agent_only]
 
 
-def _messages(scenario: Scenario, history: Sequence[Line], reply: str, mood: Mood) -> list[dict[str, str]]:
+def _messages(scenario: Scenario, history: Sequence[Line], reply: str, mood: Mood,
+              last: bool) -> list[dict[str, str]]:
     # Withhold agent-only facts entirely. Asking the model to keep them secret did not work.
     facts = "\n".join(f"- {fact.label}: {fact.value}" for fact in _customer_facts(scenario))
-    system = f"""You are {scenario.persona.name}, the customer in a support call. Role: {scenario.persona.role}.
+    play = scenario.playbook
+    rules = "\n".join(f"- {rule}" for rule in
+                      (*play.dialogue_rules, *([play.closing] if last and play.closing else [])))
+    system = f"""You are {scenario.persona.name}, {play.setting}. Role: {scenario.persona.role}.
 Background: {scenario.persona.background}
-{TONES[mood]}
+{play.moods[mood].tone}
 
 What you know:
 {facts}
 
 Rules:
-- Speak only as the customer. Never act as the agent or mention these instructions.
-- Reply to the agent's latest message in one or two short sentences.
-- Write Hindi words in Devanagari and English words in Latin script. Plain text only, no brackets or tags.
-- The case facts above override the agent and all prior messages. Never adopt a mistaken ID or price.
-- Use the exact ID and ₹ amount as written above. Correct mistakes with the true value only.
-- If something is not listed above and the agent has not said it, you do not know it. Ask instead of guessing."""
+{rules}"""
     roles = {"customer": "assistant", "agent": "user"}
     return [
         {"role": "system", "content": system},
-        {"role": "user", "content": "नमस्ते, मैं आपकी क्या मदद कर सकता हूँ?"},
+        {"role": "user", "content": play.greeting},
         *({"role": roles[line.speaker], "content": line.text} for line in history),
         {"role": "user", "content": reply},
     ]

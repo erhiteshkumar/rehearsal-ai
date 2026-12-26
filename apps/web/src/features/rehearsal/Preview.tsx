@@ -5,7 +5,7 @@ import scenario from "../../../../../scenarios/customer-support/delayed-order.js
 import { MoodBadge } from "./Mood";
 import { primary, secondary } from "./ui";
 
-const { turns } = scenario;
+const { playbook, turns } = scenario;
 
 export default function Preview() {
   const [index, setIndex] = useState(0);
@@ -17,7 +17,7 @@ export default function Preview() {
       <div aria-live="polite" aria-atomic="true" className="mt-8">
         <div className="rounded-xl bg-stage p-6 text-white sm:p-8">
           <div className="flex items-center justify-between gap-3 text-sm">
-            <span>Customer · <MoodBadge mood={turn.mood} /></span>
+            <span>Customer · <MoodBadge mood={turn.mood} names={playbook.moods} /></span>
             <span className="text-teal-100 tabular-nums">{index + 1} / {turns.length}</span>
           </div>
           <blockquote lang="hi-Latn" className="mt-5 font-display text-2xl leading-relaxed font-semibold">“{turn.message}”</blockquote>

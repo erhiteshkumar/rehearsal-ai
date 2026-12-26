@@ -1,5 +1,90 @@
 {
   "$defs": {
+    "Check": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "label": {
+          "minLength": 1,
+          "title": "Label",
+          "type": "string"
+        },
+        "question": {
+          "minLength": 1,
+          "title": "Question",
+          "type": "string"
+        },
+        "mistake": {
+          "default": false,
+          "description": "A yes from any reply loses the points.",
+          "title": "Mistake",
+          "type": "boolean"
+        },
+        "starter": {
+          "anyOf": [
+            {
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Sentence with blanks that helps the learner add this.",
+          "title": "Starter"
+        }
+      },
+      "required": [
+        "id",
+        "label",
+        "question"
+      ],
+      "title": "Check",
+      "type": "object"
+    },
+    "Criterion": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "label": {
+          "minLength": 1,
+          "title": "Label",
+          "type": "string"
+        },
+        "checks": {
+          "items": {
+            "$ref": "#/$defs/Check"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "title": "Checks",
+          "type": "array"
+        },
+        "drill": {
+          "description": "Exercise suggested when this is the weakest criterion.",
+          "minLength": 1,
+          "title": "Drill",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "label",
+        "checks",
+        "drill"
+      ],
+      "title": "Criterion",
+      "type": "object"
+    },
     "Fact": {
       "additionalProperties": false,
       "description": "A detail that dialogue, speech and coaching must all preserve.",
@@ -34,6 +119,80 @@
       "title": "Fact",
       "type": "object"
     },
+    "Judgement": {
+      "additionalProperties": false,
+      "properties": {
+        "label": {
+          "minLength": 1,
+          "title": "Label",
+          "type": "string"
+        },
+        "question": {
+          "minLength": 1,
+          "title": "Question",
+          "type": "string"
+        }
+      },
+      "required": [
+        "label",
+        "question"
+      ],
+      "title": "Judgement",
+      "type": "object"
+    },
+    "Judgements": {
+      "additionalProperties": false,
+      "description": "Yes/no questions about each reply that decide how the mood moves.",
+      "properties": {
+        "acknowledgement": {
+          "$ref": "#/$defs/Judgement",
+          "description": "Lifts the lowest mood."
+        },
+        "next_step": {
+          "$ref": "#/$defs/Judgement",
+          "description": "Lifts the middle mood."
+        },
+        "dismissive": {
+          "$ref": "#/$defs/Judgement",
+          "description": "Lowers the mood."
+        },
+        "limits_broken": {
+          "$ref": "#/$defs/Judgement",
+          "description": "Blocks any lift. The learner's rules are added to it."
+        }
+      },
+      "required": [
+        "acknowledgement",
+        "next_step",
+        "dismissive",
+        "limits_broken"
+      ],
+      "title": "Judgements",
+      "type": "object"
+    },
+    "MoodStyle": {
+      "additionalProperties": false,
+      "properties": {
+        "label": {
+          "description": "Name shown to the learner.",
+          "minLength": 1,
+          "title": "Label",
+          "type": "string"
+        },
+        "tone": {
+          "description": "How the character behaves in this mood.",
+          "minLength": 1,
+          "title": "Tone",
+          "type": "string"
+        }
+      },
+      "required": [
+        "label",
+        "tone"
+      ],
+      "title": "MoodStyle",
+      "type": "object"
+    },
     "Persona": {
       "additionalProperties": false,
       "description": "The character the learner talks to.",
@@ -60,6 +219,159 @@
         "background"
       ],
       "title": "Persona",
+      "type": "object"
+    },
+    "Playbook": {
+      "additionalProperties": false,
+      "description": "How the character behaves and how the learner is coached.",
+      "properties": {
+        "character": {
+          "description": "What the AI plays, for example Customer.",
+          "minLength": 1,
+          "title": "Character",
+          "type": "string"
+        },
+        "setting": {
+          "minLength": 1,
+          "title": "Setting",
+          "type": "string"
+        },
+        "learner": {
+          "description": "What the learner plays, for example Agent.",
+          "minLength": 1,
+          "title": "Learner",
+          "type": "string"
+        },
+        "greeting": {
+          "description": "Unseen learner line that comes before the character's opening.",
+          "minLength": 1,
+          "title": "Greeting",
+          "type": "string"
+        },
+        "moods": {
+          "additionalProperties": {
+            "$ref": "#/$defs/MoodStyle"
+          },
+          "propertyNames": {
+            "enum": [
+              "Frustrated",
+              "Neutral",
+              "Relieved"
+            ]
+          },
+          "title": "Moods",
+          "type": "object"
+        },
+        "judgements": {
+          "$ref": "#/$defs/Judgements"
+        },
+        "judge_sees_facts": {
+          "default": false,
+          "description": "Give the facts to the mood judgements too.",
+          "title": "Judge Sees Facts",
+          "type": "boolean"
+        },
+        "dialogue_rules": {
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Dialogue Rules",
+          "type": "array"
+        },
+        "criteria": {
+          "items": {
+            "$ref": "#/$defs/Criterion"
+          },
+          "minItems": 1,
+          "title": "Criteria",
+          "type": "array"
+        },
+        "opening_checks": {
+          "description": "Checks that belong in the learner's first reply.",
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "title": "Opening Checks",
+          "type": "array"
+        },
+        "implied_by": {
+          "additionalProperties": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "description": "Checks that another check also proves.",
+          "propertyNames": {
+            "minLength": 1
+          },
+          "title": "Implied By",
+          "type": "object"
+        },
+        "coach": {
+          "anyOf": [
+            {
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Role for the AI that rewrites a reply. Without one, starters are added to the learner's own words.",
+          "title": "Coach"
+        },
+        "replies": {
+          "anyOf": [
+            {
+              "maximum": 6,
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "End after this many replies, whatever the mood. Otherwise end at the highest mood.",
+          "title": "Replies"
+        },
+        "closing": {
+          "anyOf": [
+            {
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Extra rule for the character's last line.",
+          "title": "Closing"
+        },
+        "flawless_drill": {
+          "minLength": 1,
+          "title": "Flawless Drill",
+          "type": "string"
+        }
+      },
+      "required": [
+        "character",
+        "setting",
+        "learner",
+        "greeting",
+        "moods",
+        "judgements",
+        "dialogue_rules",
+        "criteria",
+        "opening_checks",
+        "implied_by",
+        "coach",
+        "flawless_drill"
+      ],
+      "title": "Playbook",
       "type": "object"
     },
     "Turn": {
@@ -170,6 +482,9 @@
       "minItems": 1,
       "title": "Turns",
       "type": "array"
+    },
+    "playbook": {
+      "$ref": "#/$defs/Playbook"
     }
   },
   "required": [
@@ -179,7 +494,8 @@
     "persona",
     "facts",
     "agent_limits",
-    "turns"
+    "turns",
+    "playbook"
   ],
   "title": "Scenario",
   "type": "object"

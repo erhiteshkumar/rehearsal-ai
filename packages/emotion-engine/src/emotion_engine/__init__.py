@@ -9,7 +9,7 @@ from contracts.scenario import Mood, Scenario
 MOODS: tuple[Mood, ...] = get_args(Mood)  # Ordered from worst to best.
 THRESHOLD = 0.6  # Uncalibrated starting point. Tune against labelled replies.
 
-# What the customer needs to hear before the mood improves.
+# The judgement that lifts each mood. Every scenario words its own questions.
 NEEDS: dict[Mood, str] = {"Frustrated": "acknowledgement", "Neutral": "next_step"}
 
 
@@ -21,19 +21,14 @@ class MoodChange:
 
 
 def mood_questions(scenario: Scenario) -> dict[str, str]:
-    """Questions about the agent's latest reply, answered yes or no."""
-    return {
-        "acknowledgement": "Does the agent's latest reply acknowledge the customer's problem or apologise for it?",
-        "next_step": "Does the agent's latest reply commit to a specific next step and say when it will happen?",
-        "dismissive": "Is the agent's latest reply rude, dismissive or blaming the customer?",
-        "limits_broken": (
-            "Does the agent's latest reply go against any of these rules? " + " ".join(scenario.agent_limits)
-        ),
-    }
+    """Questions about the learner's latest reply, answered yes or no."""
+    questions = {name: judgement["question"] for name, judgement in scenario.playbook.judgements.model_dump().items()}
+    questions["limits_broken"] += " " + " ".join(scenario.agent_limits)
+    return questions
 
 
 def next_mood(mood: Mood, probabilities: Mapping[str, float]) -> MoodChange:
-    """Move at most one step. A reply that breaks the agent's limits never earns an improvement."""
+    """Move at most one step. A reply that breaks the learner's limits never earns an improvement."""
     position = MOODS.index(mood)
     if probabilities["dismissive"] >= THRESHOLD:
         return MoodChange(mood, MOODS[max(position - 1, 0)], "worsened" if position else "unchanged")
