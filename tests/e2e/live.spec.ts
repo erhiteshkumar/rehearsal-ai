@@ -52,7 +52,6 @@ async function openLive(page: Page, replies: Reply[], mode = "Live conversation"
   let id = 0;
   let state: any;
   await page.route("**/api/sessions", (route) => {
-    expect(route.request().postDataJSON()).toEqual({ quick: mode === "Judge Quick-Test" });
     state = { id: String(++id), version: 0, mood: "Frustrated", finished: false,
       history: [{ speaker: "customer", text: turns[0].speech }] };
     return route.fulfill({ status: 201, json: state });

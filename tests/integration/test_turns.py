@@ -603,16 +603,7 @@ def beta(monkeypatch):
     monkeypatch.setenv("VOICELAB_SPEAKER", "secret-speaker")
 
 
-def quick_test():
-    browser = Browser()
-    started = browser.request("POST", "/api/sessions", json={"quick": True})
-    assert started.status_code == 201
-    browser.url = "/api/sessions/" + started.json()["id"]
-    return browser
-
-
-def test_quick_test_speaks_with_the_beta_voice_in_the_current_mood(beta, sarvam):
-    browser = quick_test()
+def test_the_customer_speaks_with_the_beta_voice_in_the_current_mood(beta, browser, sarvam):
     opening = browser.request("POST", browser.url + "/opening")
     sent = sarvam.requests["/text-to-speech"]
     assert (sent["model"], sent["speaker"], sent["text"]) == ("secret-model", "secret-speaker", "(cross) " + OPENING)
@@ -624,9 +615,8 @@ def test_quick_test_speaks_with_the_beta_voice_in_the_current_mood(beta, sarvam)
     assert opening.json()["model"] == turn.json()["speech"]["model"] == "Beta"
 
 
-def test_flash_backs_up_the_beta_voice(beta, sarvam, caplog):
+def test_flash_backs_up_the_beta_voice(beta, browser, sarvam, caplog):
     sarvam.broken_model = "secret-model"
-    browser = quick_test()
     speech = browser.request("POST", browser.url + "/opening").json()
     assert (speech["model"], speech["is_fallback"]) == ("bulbul:v4-flash", True)
     assert sarvam.requests["/text-to-speech"]["speaker"] == "secret-speaker"  # Still sounds like the same person.
@@ -636,15 +626,11 @@ def test_flash_backs_up_the_beta_voice(beta, sarvam, caplog):
     assert "Beta: HTTP 500" in caplog.text and "secret" not in caplog.text
 
 
-def test_other_conversations_keep_flash(beta, sarvam, monkeypatch):
-    quick = quick_test()
-    quick.request("POST", quick.url + "/opening")
-    live = Browser()
-    live.start()
-    assert live.request("POST", live.url + "/opening").json()["model"] == "bulbul:v4-flash"
-    assert sarvam.requests["/text-to-speech"]["speaker"] == turns.SPEAKERS["hi-IN"]
+def test_interviews_and_bad_settings_keep_flash(beta, browser, monkeypatch):
+    interview = {"scenario": delayed_order().model_dump()}
+    assert turns.session_voice(interview) == (turns.SPEAKERS["hi-IN"], (voice_engine.LIVE_FLASH,))
     monkeypatch.setenv("VOICELAB_BETA_MOODS", "not json")
-    assert quick.post({"version": 0, "reply": "Sorry"}).json()["speech"]["model"] == "bulbul:v4-flash"
+    assert browser.post(body()).json()["speech"]["model"] == "bulbul:v4-flash"
 
 
 def rules(sarvam):

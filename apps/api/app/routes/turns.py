@@ -35,11 +35,6 @@ REPORT = TypeAdapter(Report)
 OPENINGS: dict[tuple[str, str], SpeechClip] = {}  # Openings that are the same for everyone, so they are paid for once.
 
 
-class StartRequest(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-    quick: bool = False
-
-
 class TurnRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
     version: int = Field(strict=True, ge=0)
@@ -78,17 +73,17 @@ def session_scenario(state: dict) -> Scenario:
 def session_voice(state: dict) -> tuple[str, Sequence[SpeechModel]]:
     """The speaker and models for a session.
 
-    The Quick-Test uses the unreleased voice if it is set up, because that voice can follow the mood.
+    The support customer uses the unreleased voice if it is set up, because that voice can follow the mood.
     Its real name stays on the server. Flash backs it up with the same speaker, and together
     their timeouts match Flash alone, so a turn stays under the web proxy's limit.
     """
     language = session_scenario(state).language
     beta, speaker = os.getenv("VOICELAB_BETA_MODEL"), os.getenv("VOICELAB_SPEAKER")
-    if state["quick"] and beta and speaker:
+    if not state["scenario"] and beta and speaker:
         try:
             moods = {str(mood): str(control) for mood, control in json.loads(os.getenv("VOICELAB_BETA_MOODS") or "{}").items()}
         except (ValueError, AttributeError):
-            logger.warning("VOICELAB_BETA_MOODS is not valid JSON, so the Quick-Test uses Flash.")
+            logger.warning("VOICELAB_BETA_MOODS is not valid JSON, so the customer uses Flash.")
         else:
             return speaker, (SpeechModel(beta, max_chars=500, timeout=5, mood_prefixes=moods, label="Beta"),
                              replace(LIVE_FLASH, timeout=3))
@@ -178,9 +173,8 @@ def _can_start(owner: sessions.Client) -> bool:
 
 
 @router.post("/sessions", status_code=201)
-def start_session(owner: Owner, body: StartRequest | None = None) -> Session:
-    quick = body is not None and body.quick
-    return Session(**sessions.start(owner, enabled_limits(), delayed_order().turns[0], quick=quick))
+def start_session(owner: Owner) -> Session:
+    return Session(**sessions.start(owner, enabled_limits(), delayed_order().turns[0]))
 
 
 @router.get("/sessions/{sid}")
