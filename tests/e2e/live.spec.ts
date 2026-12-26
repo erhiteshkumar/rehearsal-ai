@@ -52,6 +52,7 @@ async function openLive(page: Page, replies: Reply[], mode = "Live conversation"
   let id = 0;
   let state: any;
   await page.route("**/api/sessions", (route) => {
+    expect(route.request().postDataJSON()).toEqual({ quick: mode === "Judge Quick-Test" });
     state = { id: String(++id), version: 0, mood: "Frustrated", finished: false,
       history: [{ speaker: "customer", text: turns[0].speech }] };
     return route.fulfill({ status: 201, json: state });
@@ -339,7 +340,8 @@ test("the learner can reply when the opening has no voice", async ({ page }) => 
 
 test("the Quick-Test plays the opening before the first sample", async ({ page }) => {
   await page.route("**/samples/*", (route) => route.fulfill({ body: wav(5), contentType: "audio/wav" }));
-  await openLive(page, [{ json: turn() }], "Judge Quick-Test", { json: { ...speech, audio_base64: wav(1).toString("base64") } });
+  await openLive(page, [{ json: turn() }], "Judge Quick-Test", { json: { ...speech, model: "Beta", audio_base64: wav(1).toString("base64") } });
+  await expect(page.getByText("AI-generated voice · Beta")).toBeVisible();
   await expect(page.getByTestId("quick-progress")).toHaveText("Rohan is speaking");
   await expect(page.getByTestId("quick-progress")).toHaveText("Playing sample reply 1 of 2");
 });

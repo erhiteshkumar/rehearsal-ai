@@ -129,7 +129,9 @@ export default function Live({ samples = 0, interview, onPreview, onLeave }: Pro
       const response = await (id ? fetch(`${SESSIONS}/${id}`, init)
         : interview ? fetch(`/api/interviews/${interview.id}/sessions`, {
           ...init, method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ stage: interview.stage }),
-        }) : fetch(SESSIONS, { ...init, method: "POST" }));
+        }) : fetch(SESSIONS, {
+          ...init, method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ quick: samples > 0 }),
+        }));
       if (response.status === 404 && id) {
         sessionStorage.removeItem(key);
         setSession(null);

@@ -13,6 +13,10 @@ services:
       LIVE_SECURE_COOKIE: ${LIVE_SECURE_COOKIE:-0}
       LIVE_DB_PATH: /srv/private/live.sqlite3
       VOICELAB_DIR: /srv/voicelab
+      # Optional. Gives the Quick-Test the unreleased voice. Keep the values private.
+      VOICELAB_BETA_MODEL: ${VOICELAB_BETA_MODEL:-}
+      VOICELAB_BETA_MOODS: ${VOICELAB_BETA_MOODS:-}
+      VOICELAB_SPEAKER: ${VOICELAB_SPEAKER:-}
     volumes:
       - live-data:/srv/private
       # Git ignores these recordings. Copy them to the server; the app works without them.

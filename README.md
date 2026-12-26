@@ -37,7 +37,7 @@ Choose **Live conversation** to reply in your own words by voice or text. The de
 | Sarvam 105B (`sarvam-105b`) | Generated a complete Hindi customer reply preserving the synthetic order ID `RH-2048`. |
 | Document AI Extract (`sarvam-vision-v1`) | Read a made-up one-page PDF resume in 11 seconds. Its jobs, skills, dates and education were all correct. |
 
-The app itself uses Document AI, Saaras, Prism, 105B and Bulbul Flash. Translation has a working adapter and a live check, but no screen uses it yet.
+The app itself uses Document AI, Saaras, Prism, 105B and Bulbul Flash. The Quick-Test can also use the unreleased Beta voice. Translation has a working adapter and a live check, but no screen uses it yet.
 
 **Quick-Test on the live site, 26 December 2026:** the two spoken replies took 1.6 and 1.3 seconds from upload to response, and the coaching report took 0.4 seconds. The order ID and the 5:00 deadline were transcribed correctly. This is a single run, so accuracy, typical latency and costs still need benchmarking. A real microphone reply was checked on a local copy on 25 December.
 
@@ -51,7 +51,7 @@ Practising that exchange takes a partner who can react to the agent’s words. A
 
 ## Hackathon track and scope
 
-**Track: Beta Testers (Early Access).** VoiceLab compares Bulbul Flash with an unreleased voice, which is only ever labelled “Beta”. Live conversations and interviews use Bulbul Flash.
+**Track: Beta Testers (Early Access).** VoiceLab compares Bulbul Flash with an unreleased voice, which is only ever labelled “Beta”. The Judge Quick-Test can use the Beta voice too, so the customer's tone follows his mood. If Beta fails, Bulbul Flash speaks instead and the page says so. Live conversations and interviews use Bulbul Flash.
 
 **What works today:** one Hindi/Hinglish customer-support scenario and resume-based job interviews in English, both by voice or text with a coaching report, plus the VoiceLab comparison. Interviews in Hindi are a next step.
 
@@ -152,7 +152,7 @@ Set the server key and all three positive budget settings in the root `.env.loca
 
 **Resume interview:** an upload counts as one live attempt and reserves 1.18 credits a page plus two turn reserves. The learner must agree before the file is sent. Sarvam may keep it for up to 45 days. The app never stores the file, and deletes the extracted details after about an hour. The sample match is prepared, so it makes no Sarvam calls until a stage is started.
 
-**Judge Quick-Test:** one click opens a new session and sends two recorded agent replies through the same route. It needs live mode and both clips in `scenarios/customer-support/samples/`, named `delayed-order-1.wav` and `delayed-order-2.wav`. Create them with `npm run samples:quick-test` or record your own as 16-bit mono WAV. The page labels these clips as AI-generated, so change that label in `Live.tsx` if you use a human recording. Git and the Docker images exclude them, so a deployment needs them added separately once they are approved for publication.
+**Judge Quick-Test:** one click opens a new session and sends two recorded agent replies through the same route. It needs live mode and both clips in `scenarios/customer-support/samples/`, named `delayed-order-1.wav` and `delayed-order-2.wav`. Create them with `npm run samples:quick-test` or record your own as 16-bit mono WAV. The page labels these clips as AI-generated, so change that label in `Live.tsx` if you use a human recording. Git and the Docker images exclude them, so a deployment needs them added separately once they are approved for publication. The customer speaks with Bulbul Flash unless the private Beta settings in [.env.example](.env.example) are set.
 
 - `LIVE_TURN_LIMIT` caps total attempts. `LIVE_BUDGET_MILLICREDITS` caps cumulative local reservations and `LIVE_TURN_MILLICREDITS` reserves a fixed amount per attempt. 1,000 millicredits equal one credit. Set the reserve conservatively for the combined provider calls. It is an estimate, independent of the provider balance. An opening line reserves the same amount but does not count as an attempt. CLI smoke checks are separate.
 - Reservations are atomic and include failed attempts. Neither restarts nor new sessions reset the counters. Raise both total limits deliberately to add capacity. Do not delete the database to restart the app.

@@ -33,6 +33,7 @@ class FakeSarvam:
         self.answer = ANSWER
         self.transcript = TRANSCRIPT
         self.failures = {}
+        self.broken_model = None
         self.requests = {}
 
     def __call__(self, request):
@@ -43,6 +44,8 @@ class FakeSarvam:
         self.requests[path] = request.content if spoken else json.loads(request.content)
         if path in self.failures:
             return httpx.Response(self.failures[path], text="private")
+        if path == "/text-to-speech" and self.requests[path]["model"] == self.broken_model:
+            return httpx.Response(500, text="private")
         return httpx.Response(200, json={
             "/speech-to-text": {"transcript": self.transcript},
             "/v2/systemone": {"answers": {name: {"noul": score} for name, score in self.scores.items()}},
@@ -590,3 +593,54 @@ def test_opening_respects_owner_and_budget(browser, sarvam, monkeypatch):
     monkeypatch.setenv("LIVE_BUDGET_MILLICREDITS", "99")
     assert browser.request("POST", browser.url + "/opening").status_code == 429
     assert sarvam.requests == {}
+
+
+@pytest.fixture
+def beta(monkeypatch):
+    monkeypatch.setenv("VOICELAB_BETA_MODEL", "secret-model")
+    monkeypatch.setenv("VOICELAB_BETA_MOODS", json.dumps({"Frustrated": "(cross) ", "Neutral": ""}))
+    monkeypatch.setenv("VOICELAB_SPEAKER", "secret-speaker")
+
+
+def quick_test():
+    browser = Browser()
+    started = browser.request("POST", "/api/sessions", json={"quick": True})
+    assert started.status_code == 201
+    browser.url = "/api/sessions/" + started.json()["id"]
+    return browser
+
+
+def test_quick_test_speaks_with_the_beta_voice_in_the_current_mood(beta, sarvam):
+    browser = quick_test()
+    opening = browser.request("POST", browser.url + "/opening")
+    sent = sarvam.requests["/text-to-speech"]
+    assert (sent["model"], sent["speaker"], sent["text"]) == ("secret-model", "secret-speaker", "(cross) " + OPENING)
+    turn = browser.post({"version": 0, "reply": "Sorry"})
+    assert turn.json()["mood"] == "Neutral"
+    assert sarvam.requests["/text-to-speech"]["text"] == ANSWER
+    for response in (opening, turn, browser.request("GET", browser.url)):
+        assert "secret" not in response.text and "cross" not in response.text
+    assert opening.json()["model"] == turn.json()["speech"]["model"] == "Beta"
+
+
+def test_flash_backs_up_the_beta_voice(beta, sarvam, caplog):
+    sarvam.broken_model = "secret-model"
+    browser = quick_test()
+    speech = browser.request("POST", browser.url + "/opening").json()
+    assert (speech["model"], speech["is_fallback"]) == ("bulbul:v4-flash", True)
+    assert sarvam.requests["/text-to-speech"]["speaker"] == "secret-speaker"  # Still sounds like the same person.
+    assert turns.OPENINGS == {}  # The next visitor gets another chance to hear Beta.
+    sarvam.failures["/text-to-speech"] = 500
+    assert browser.post({"version": 0, "reply": "Sorry"}).json()["speech"] is None
+    assert "Beta: HTTP 500" in caplog.text and "secret" not in caplog.text
+
+
+def test_other_conversations_keep_flash(beta, sarvam, monkeypatch):
+    quick = quick_test()
+    quick.request("POST", quick.url + "/opening")
+    live = Browser()
+    live.start()
+    assert live.request("POST", live.url + "/opening").json()["model"] == "bulbul:v4-flash"
+    assert sarvam.requests["/text-to-speech"]["speaker"] == turns.SPEAKERS["hi-IN"]
+    monkeypatch.setenv("VOICELAB_BETA_MOODS", "not json")
+    assert quick.post({"version": 0, "reply": "Sorry"}).json()["speech"]["model"] == "bulbul:v4-flash"

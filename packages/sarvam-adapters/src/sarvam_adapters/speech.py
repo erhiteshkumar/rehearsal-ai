@@ -24,6 +24,11 @@ class SpeechModel:
     timeout: float
     mood_prefixes: Mapping[str, str] = field(default_factory=dict)
     temperature: float | None = None  # Higher is more expressive. None keeps the service default.
+    label: str | None = None  # Shown and logged instead of the ID, for a model that must not be named.
+
+    @property
+    def name(self) -> str:
+        return self.label or self.id
 
 
 FLASH = SpeechModel(id="bulbul:v4-flash", max_chars=2500, timeout=15)
@@ -71,7 +76,7 @@ def synthesize(
     for model in models:
         prompt = model.mood_prefixes.get(mood, "") + text.strip()
         if len(prompt) > model.max_chars:
-            failures.append(f"{model.id}: text exceeds {model.max_chars} characters")
+            failures.append(f"{model.name}: text exceeds {model.max_chars} characters")
             continue
 
         start = perf_counter()
@@ -89,27 +94,27 @@ def synthesize(
                 timeout=model.timeout,
             )
         except (httpx.RequestError, UnicodeError):
-            failures.append(f"{model.id}: request failed or timed out")
+            failures.append(f"{model.name}: request failed or timed out")
             continue
         elapsed_ms = round((perf_counter() - start) * 1000)
 
         if response.status_code in ACCOUNT_ERRORS:
             raise SarvamError(f"Sarvam returned HTTP {response.status_code}.")
         if not response.is_success:
-            failures.append(f"{model.id}: HTTP {response.status_code}")
+            failures.append(f"{model.name}: HTTP {response.status_code}")
             continue
 
         data = _json_object(response)
         audio = _decode_audio(data)
         if audio is None:
-            failures.append(f"{model.id}: missing or invalid audio")
+            failures.append(f"{model.name}: missing or invalid audio")
             continue
 
         request_id = data.get("request_id")
         warnings = data.get("warnings")
         return SpeechClip(
             audio=audio,
-            model=model.id,
+            model=model.name,
             elapsed_ms=elapsed_ms,
             request_id=request_id if isinstance(request_id, str) else None,
             warnings=tuple(map(str, warnings)) if isinstance(warnings, list) else (),

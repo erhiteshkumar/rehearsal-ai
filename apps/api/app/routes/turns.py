@@ -1,9 +1,10 @@
 import base64
 import hashlib
+import json
 import logging
 import os
 import secrets
-from collections.abc import Iterator
+from collections.abc import Iterator, Sequence
 from dataclasses import replace
 from pathlib import Path
 from typing import Annotated, Literal
@@ -17,7 +18,7 @@ from evaluation_engine.resume import spoken_gaps
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, TypeAdapter
-from sarvam_adapters.speech import SpeechClip, synthesize
+from sarvam_adapters.speech import SpeechClip, SpeechModel, synthesize
 from sarvam_adapters.translate import SarvamError
 from sarvam_adapters.turn import NoSpeechError
 from voice_engine import LIVE_FLASH, Line, run_turn
@@ -31,7 +32,12 @@ logger = logging.getLogger(__name__)
 SPEAKERS = {"hi-IN": "shubh_hi_customer", "en-IN": "zarina_en_conversation"}
 COOKIE = "rehearsal_client"
 REPORT = TypeAdapter(Report)
-OPENINGS: dict[str, SpeechClip] = {}  # Openings that are the same for everyone, so they are paid for once.
+OPENINGS: dict[tuple[str, str], SpeechClip] = {}  # Openings that are the same for everyone, so they are paid for once.
+
+
+class StartRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    quick: bool = False
 
 
 class TurnRequest(BaseModel):
@@ -67,6 +73,26 @@ class Session(BaseModel):
 
 def session_scenario(state: dict) -> Scenario:
     return Scenario.model_validate(state["scenario"]) if state["scenario"] else delayed_order()
+
+
+def session_voice(state: dict) -> tuple[str, Sequence[SpeechModel]]:
+    """The speaker and models for a session.
+
+    The Quick-Test uses the unreleased voice if it is set up, because that voice can follow the mood.
+    Its real name stays on the server. Flash backs it up with the same speaker, and together
+    their timeouts match Flash alone, so a turn stays under the web proxy's limit.
+    """
+    language = session_scenario(state).language
+    beta, speaker = os.getenv("VOICELAB_BETA_MODEL"), os.getenv("VOICELAB_SPEAKER")
+    if state["quick"] and beta and speaker:
+        try:
+            moods = {str(mood): str(control) for mood, control in json.loads(os.getenv("VOICELAB_BETA_MOODS") or "{}").items()}
+        except (ValueError, AttributeError):
+            logger.warning("VOICELAB_BETA_MOODS is not valid JSON, so the Quick-Test uses Flash.")
+        else:
+            return speaker, (SpeechModel(beta, max_chars=500, timeout=5, mood_prefixes=moods, label="Beta"),
+                             replace(LIVE_FLASH, timeout=3))
+    return SPEAKERS[language], (LIVE_FLASH,)
 
 
 class TurnResponse(Session):
@@ -142,8 +168,9 @@ def _can_start(owner: sessions.Client) -> bool:
 
 
 @router.post("/sessions", status_code=201)
-def start_session(owner: Owner) -> Session:
-    return Session(**sessions.start(owner, enabled_limits(), delayed_order().turns[0]))
+def start_session(owner: Owner, body: StartRequest | None = None) -> Session:
+    quick = body is not None and body.quick
+    return Session(**sessions.start(owner, enabled_limits(), delayed_order().turns[0], quick=quick))
 
 
 @router.get("/sessions/{sid}")
@@ -159,19 +186,19 @@ def speak_opening(sid: UUID, owner: Owner, client: Annotated[httpx.Client, Depen
     with sessions.transaction() as (db, _):
         state = sessions.read(db, str(sid), owner)
     text = state["history"][0]["text"]
-    clip = OPENINGS.get(text)
+    speaker, models = session_voice(state)
+    clip = OPENINGS.get((text, models[0].name))
     if not clip:
         sessions.reserve_opening(str(sid), owner, limits)
-        language = session_scenario(state).language
         try:
-            clip = synthesize(text, api_key(), client=client, speaker=SPEAKERS[language], language_code=language,
-                              mood=state["mood"], models=(LIVE_FLASH,))
+            clip = synthesize(text, api_key(), client=client, speaker=speaker, mood=state["mood"], models=models,
+                              language_code=session_scenario(state).language)
         except SarvamError as error:
             logger.warning("Opening has no audio: %s", error)
             raise HTTPException(502, "The opening could not be spoken.") from None
         # A personal interview's opening quotes the learner's details, so never keep it.
-        if not state["scenario"]:
-            OPENINGS[text] = clip
+        if not state["scenario"] and not clip.is_fallback:
+            OPENINGS[text, clip.model] = clip
     return Speech.of(clip)
 
 
@@ -226,8 +253,9 @@ def _take_turn(sid: UUID, version: int, reply: str | bytes, owner: sessions.Clie
         most = scenario.playbook.replies or sessions.MAX_REPLIES
         last = state["version"] + 1 >= most
         history = [Line(**line) for line in state["history"]]
+        speaker, models = session_voice(state)
         turn = run_turn(scenario, history, reply, state["mood"], api_key(),
-                        client=client, speaker=SPEAKERS[scenario.language], last=last)
+                        client=client, speaker=speaker, last=last, models=models)
         if turn.speech_error:
             logger.warning("Live turn has no audio: %s", turn.speech_error)
         version = state["version"] + 1

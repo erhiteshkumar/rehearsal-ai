@@ -54,7 +54,7 @@ CREATE TABLE IF NOT EXISTS sessions (
     id TEXT PRIMARY KEY, owner TEXT NOT NULL, created REAL NOT NULL,
     history TEXT NOT NULL, mood TEXT NOT NULL, version INTEGER DEFAULT 0,
     finished INTEGER DEFAULT 0, lease TEXT, busy_until REAL DEFAULT 0,
-    scenario TEXT, opened INTEGER DEFAULT 0
+    scenario TEXT, opened INTEGER DEFAULT 0, quick INTEGER DEFAULT 0
 );
 CREATE TABLE IF NOT EXISTS interviews (
     id TEXT PRIMARY KEY, owner TEXT NOT NULL, created REAL NOT NULL,
@@ -85,7 +85,7 @@ def transaction():
             db.executescript(_SCHEMA)
             # Older databases lack these columns.
             columns = {row["name"] for row in db.execute("PRAGMA table_info(sessions)")}
-            for name, kind in (("scenario", "TEXT"), ("opened", "INTEGER DEFAULT 0")):
+            for name, kind in (("scenario", "TEXT"), ("opened", "INTEGER DEFAULT 0"), ("quick", "INTEGER DEFAULT 0")):
                 if name not in columns:
                     db.execute(f"ALTER TABLE sessions ADD COLUMN {name} {kind}")
             # Expiry must commit even when a subsequent read returns 404.
@@ -116,15 +116,18 @@ def blocked(db, client: Client, limits: Limits, kind="turn") -> bool:
     return counts[0] >= factor * limits.hourly or counts[1] >= factor * limits.peer_hourly
 
 
-def start(client: Client, limits: Limits, opening, scenario=None):
-    """`scenario` holds a personal interview as JSON. Without it, the session uses the delayed order."""
+def start(client: Client, limits: Limits, opening, scenario=None, quick=False):
+    """`scenario` holds a personal interview as JSON. Without it, the session uses the delayed order.
+
+    `quick` marks the Quick-Test, which may use a different voice.
+    """
     with transaction() as (db, now):
         if blocked(db, client, limits) or blocked(db, client, limits, "start"):
             raise HTTPException(429, "Live usage limit reached. Use the scripted preview.")
         sid = str(uuid4())
         history = [{"speaker": "customer", "text": opening.speech}]
-        db.execute("INSERT INTO sessions(id,owner,created,history,mood,scenario) VALUES (?,?,?,?,?,?)",
-                   (sid, client.owner, now, json.dumps(history), opening.mood, scenario))
+        db.execute("INSERT INTO sessions(id,owner,created,history,mood,scenario,quick) VALUES (?,?,?,?,?,?,?)",
+                   (sid, client.owner, now, json.dumps(history), opening.mood, scenario, quick))
         db.execute("INSERT INTO events VALUES (?,?,?,'start')", (now, client.owner, client.peer))
         return read(db, sid, client)
 
@@ -134,7 +137,7 @@ def read(db, sid: str, client: Client):
     if not row:
         raise HTTPException(404, "Session not found or expired.")
     return dict(id=sid, history=json.loads(row["history"]), mood=row["mood"],
-                version=row["version"], finished=bool(row["finished"]),
+                version=row["version"], finished=bool(row["finished"]), quick=bool(row["quick"]),
                 scenario=json.loads(row["scenario"]) if row["scenario"] else None)
 
 
