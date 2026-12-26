@@ -1,0 +1,100 @@
+{
+  "en-IN": {
+    "label": "English",
+    "greeting": "Hello, how can I help you?",
+    "writing_rule": "Speak natural Indian English, using only Latin script. Plain text only, no brackets or tags.",
+    "lines": [
+      "What kind of joke is this? My ₹1,499 order still hasn't come! It was due yesterday, and nobody even told me!",
+      "The order ID is RH-2048. Now what do I have to do?",
+      "All right, thank you. I'll wait for your update until 5."
+    ],
+    "replies": [
+      "Sorry you had to wait. Could you share your order ID, please?",
+      "I've found RH-2048. I'll check with the courier and update you by 5 pm today."
+    ]
+  },
+  "ta-IN": {
+    "label": "Tamil",
+    "greeting": "வணக்கம், நான் உங்களுக்கு எப்படி உதவலாம்?",
+    "writing_rule": "Speak everyday Tamil, as people do on the phone. Write Tamil words in Tamil script and common English words in Latin script. Plain text only, no brackets or tags.",
+    "lines": [
+      "இது என்ன விளையாட்டா? என்னோட ₹1,499 order இன்னும் வரல! Delivery நேத்தே வந்திருக்கணும், யாரும் எதுவும் சொல்லவே இல்ல!",
+      "Order ID RH-2048. இப்போ நான் என்ன செய்யணும்?",
+      "சரி, thank you. 5 மணி வரைக்கும் update-க்கு wait பண்றேன்."
+    ],
+    "replies": [
+      "Sorry, உங்களை wait பண்ண வெச்சிட்டோம். உங்க order ID சொல்ல முடியுமா?",
+      "RH-2048 கிடைச்சிடுச்சு. நான் courier கிட்ட check பண்ணிட்டு இன்னைக்கு சாயங்காலம் 5 மணிக்குள்ள உங்களுக்கு update தரேன்."
+    ]
+  },
+  "te-IN": {
+    "label": "Telugu",
+    "greeting": "నమస్కారం, నేను మీకు ఎలా సహాయం చేయగలను?",
+    "writing_rule": "Speak everyday Telugu, as people do on the phone. Write Telugu words in Telugu script and common English words in Latin script. Plain text only, no brackets or tags.",
+    "lines": [
+      "ఇదేం జోక్? నా ₹1,499 order ఇంకా రాలేదు! Delivery నిన్నే రావాలి, ఎవరూ ఏమీ చెప్పలేదు!",
+      "Order ID RH-2048. ఇప్పుడు నేను ఏం చేయాలి?",
+      "సరే, thank you. 5 గంటల వరకు update కోసం wait చేస్తాను."
+    ],
+    "replies": [
+      "Sorry, మీరు wait చేయాల్సి వచ్చింది. మీ order ID చెప్పగలరా?",
+      "RH-2048 దొరికింది. నేను courier తో check చేసి ఈరోజు సాయంత్రం 5 గంటలలోపు మీకు update ఇస్తాను."
+    ]
+  },
+  "bn-IN": {
+    "label": "Bengali",
+    "greeting": "নমস্কার, আমি আপনাকে কীভাবে সাহায্য করতে পারি?",
+    "writing_rule": "Speak everyday Bengali, as people do on the phone. Write Bengali words in Bengali script and common English words in Latin script. Plain text only, no brackets or tags.",
+    "lines": [
+      "এটা কী মজা হচ্ছে? আমার ₹1,499-এর order এখনও আসেনি! Delivery গতকাল হওয়ার কথা ছিল, আর কেউ কিছু জানায়ওনি!",
+      "Order ID RH-2048। এখন আমাকে কী করতে হবে?",
+      "ঠিক আছে, thank you। আমি 5টা পর্যন্ত update-এর জন্য wait করব।"
+    ],
+    "replies": [
+      "Sorry, আপনাকে wait করতে হয়েছে। আপনার order ID-টা একটু বলবেন?",
+      "RH-2048 পেয়ে গেছি। আমি courier-এর সঙ্গে check করে আজ বিকেল 5টার মধ্যে আপনাকে update দেব।"
+    ]
+  },
+  "gu-IN": {
+    "label": "Gujarati",
+    "greeting": "નમસ્તે, હું તમારી શું મદદ કરી શકું?",
+    "writing_rule": "Speak everyday Gujarati, as people do on the phone. Write Gujarati words in Gujarati script and common English words in Latin script. Plain text only, no brackets or tags.",
+    "lines": [
+      "આ શું મજાક છે? મારો ₹1,499નો order હજી સુધી આવ્યો નથી! Delivery ગઈકાલે થવાની હતી, અને કોઈએ જણાવ્યું પણ નહીં!",
+      "Order ID RH-2048 છે. હવે મારે શું કરવાનું?",
+      "ઠીક છે, thank you. હું 5 વાગ્યા સુધી update ની રાહ જોઈશ."
+    ],
+    "replies": [
+      "Sorry, તમારે રાહ જોવી પડી. શું તમે order ID share કરી શકો?",
+      "RH-2048 મળી ગયો. હું courier સાથે check કરીને આજે સાંજે 5 વાગ્યા સુધીમાં તમને update આપીશ."
+    ]
+  },
+  "kn-IN": {
+    "label": "Kannada",
+    "greeting": "ನಮಸ್ಕಾರ, ನಾನು ನಿಮಗೆ ಹೇಗೆ ಸಹಾಯ ಮಾಡಲಿ?",
+    "writing_rule": "Speak everyday Kannada, as people do on the phone. Write Kannada words in Kannada script and common English words in Latin script. Plain text only, no brackets or tags.",
+    "lines": [
+      "ಇದೇನು ತಮಾಷೆನಾ? ನನ್ನ ₹1,499 order ಇನ್ನೂ ಬಂದಿಲ್ಲ! Delivery ನಿನ್ನೆನೇ ಆಗಬೇಕಿತ್ತು, ಯಾರೂ ಏನೂ ಹೇಳಲೇ ಇಲ್ಲ!",
+      "Order ID RH-2048. ಈಗ ನಾನು ಏನು ಮಾಡಬೇಕು?",
+      "ಸರಿ, thank you. 5 ಗಂಟೆವರೆಗೂ update ಗೆ wait ಮಾಡ್ತೀನಿ."
+    ],
+    "replies": [
+      "Sorry, ನೀವು wait ಮಾಡಬೇಕಾಯ್ತು. ನಿಮ್ಮ order ID ಹೇಳ್ತೀರಾ?",
+      "RH-2048 ಸಿಕ್ತು. ನಾನು courier ಹತ್ರ check ಮಾಡಿ ಇವತ್ತು ಸಂಜೆ 5 ಗಂಟೆಯೊಳಗೆ ನಿಮಗೆ update ಕೊಡ್ತೀನಿ."
+    ]
+  },
+  "pa-IN": {
+    "label": "Punjabi",
+    "greeting": "ਸਤ ਸ੍ਰੀ ਅਕਾਲ, ਮੈਂ ਤੁਹਾਡੀ ਕੀ ਮਦਦ ਕਰ ਸਕਦਾ ਹਾਂ?",
+    "writing_rule": "Speak everyday Punjabi, as people do on the phone. Write Punjabi words in Gurmukhi script and common English words in Latin script. Plain text only, no brackets or tags.",
+    "lines": [
+      "ਇਹ ਕੀ ਮਜ਼ਾਕ ਹੈ? ਮੇਰਾ ₹1,499 ਦਾ order ਅਜੇ ਤੱਕ ਨਹੀਂ ਆਇਆ! Delivery ਕੱਲ੍ਹ ਹੋਣੀ ਸੀ, ਤੇ ਕਿਸੇ ਨੇ ਦੱਸਿਆ ਵੀ ਨਹੀਂ!",
+      "Order ID RH-2048 ਹੈ। ਹੁਣ ਮੈਨੂੰ ਕੀ ਕਰਨਾ ਪਵੇਗਾ?",
+      "ਠੀਕ ਹੈ, thank you। ਮੈਂ 5 ਵਜੇ ਤੱਕ update ਦੀ wait ਕਰਾਂਗਾ।"
+    ],
+    "replies": [
+      "Sorry, ਤੁਹਾਨੂੰ wait ਕਰਨੀ ਪਈ। ਕੀ ਤੁਸੀਂ order ID share ਕਰ ਸਕਦੇ ਹੋ?",
+      "RH-2048 ਮਿਲ ਗਿਆ। ਮੈਂ courier ਨਾਲ check ਕਰਕੇ ਅੱਜ ਸ਼ਾਮ 5 ਵਜੇ ਤੱਕ ਤੁਹਾਨੂੰ update ਦੇਵਾਂਗਾ।"
+    ]
+  }
+}

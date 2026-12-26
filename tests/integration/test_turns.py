@@ -16,7 +16,7 @@ import voice_engine
 from app import sessions
 from app.main import app
 from app.routes import turns
-from app.routes.scenarios import delayed_order
+from app.routes.scenarios import delayed_order, support_scenarios
 from emotion_engine import THRESHOLD
 
 URL = "/api/scenarios/delayed-order/turns"
@@ -532,11 +532,13 @@ def test_samples_need_every_clip(browser, monkeypatch, tmp_path):
     samples = "/api/scenarios/delayed-order/samples/"
 
     (folder / "samples/delayed-order-1.wav").write_bytes(recording())
-    assert browser.request("GET", URL).json() == {"available": True, "samples": 0, "retry_after": None, "used_up": False}
+    assert browser.request("GET", URL).json() == {"available": True, "samples": 0, "languages": [], "retry_after": None, "used_up": False}
     assert browser.request("GET", samples + "1").status_code == 404
 
     (folder / "samples/delayed-order-2.wav").write_bytes(recording(2))
-    assert browser.request("GET", URL).json()["samples"] == 2
+    status = browser.request("GET", URL).json()
+    assert (status["samples"], status["languages"]) == (2, ["hi-IN"])
+    assert browser.request("GET", samples + "1?language=ta-IN").status_code == 404
     response = browser.request("GET", samples + "2")
     assert response.headers["content-type"] == "audio/wav"
     assert speak(browser, response.content).status_code == 200
@@ -628,7 +630,7 @@ def test_flash_backs_up_the_beta_voice(beta, browser, sarvam, caplog):
 
 def test_interviews_and_bad_settings_keep_flash(beta, browser, monkeypatch):
     interview = {"scenario": delayed_order().model_dump()}
-    assert turns.session_voice(interview) == (turns.SPEAKERS["hi-IN"], (voice_engine.LIVE_FLASH,))
+    assert turns.session_voice(interview) == (turns.INTERVIEWER, (voice_engine.LIVE_FLASH,))
     monkeypatch.setenv("VOICELAB_BETA_MOODS", "not json")
     assert browser.post(body()).json()["speech"]["model"] == "bulbul:v4-flash"
 
@@ -701,3 +703,44 @@ def test_the_total_limit_has_no_reset_time(browser, monkeypatch):
     assert refused.status_code == 429 and "retry-after" not in refused.headers
     status = browser.request("GET", URL).json()
     assert (status["available"], status["retry_after"], status["used_up"]) == (False, None, True)
+
+
+@pytest.mark.parametrize("language", ["en-IN", "ta-IN", "te-IN", "bn-IN", "gu-IN", "kn-IN", "pa-IN"])
+def test_the_quick_test_runs_in_every_language(beta, browser, sarvam, language):
+    scenario = support_scenarios()[language]
+    started = browser.request("POST", "/api/sessions", json={"language": language}).json()
+    browser.url = "/api/sessions/" + started["id"]
+    assert started["history"][0]["text"] == scenario.turns[0].speech
+    sarvam.answer = scenario.turns[1].speech
+    data = speak(browser, recording()).json()
+    assert (data["text"], data["language"]) == (scenario.turns[1].speech, language)
+    rules = sarvam.requests["/v2/chat/completions"]["messages"][0]["content"]
+    assert scenario.playbook.dialogue_rules[2] in rules and "Devanagari" not in rules
+    spoken = sarvam.requests["/text-to-speech"]
+    assert (spoken["language_code"], spoken["speaker"], spoken["model"]) == (language, "secret-speaker", "secret-model")
+    # Flash needs a speaker of the language to back it up.
+    sarvam.broken_model = "secret-model"
+    assert browser.post(body(version=1)).json()["speech"]["is_fallback"]
+    spoken = sarvam.requests["/text-to-speech"]
+    assert (spoken["language_code"], spoken["speaker"], spoken["model"]) == (language, turns.CUSTOMERS[language], "bulbul:v4-flash")
+
+
+def test_unknown_languages_are_refused(browser):
+    assert browser.request("POST", "/api/sessions", json={"language": "fr-FR"}).status_code == 422
+    assert browser.request("POST", "/api/sessions").json()["language"] == "hi-IN"
+
+
+@pytest.mark.parametrize("answer", [
+    "RH-2048-এর কী হল?", "RH-2048க்கு என்ன ஆச்சு?", "என்னோட 1,499 ரூபாய்க்கு என்ன ஆச்சு?", "నా ₹1,499కి ఏమైంది?", "আমার 1,499 টাকার order!",
+    "મારા 1,499 રૂપિયાનું શું?", "ನನ್ನ 1,499 ರೂಪಾಯಿಗೆ ಏನಾಯ್ತು?", "ਮੇਰੇ 1,499 ਰੁਪਏ ਦਾ ਕੀ?",
+])
+def test_word_endings_do_not_hide_correct_facts(browser, sarvam, answer):
+    sarvam.answer = answer
+    assert browser.post(body()).status_code == 200
+
+
+@pytest.mark.parametrize("answer", ["RH-2049-এর কী হল?", "1,599 ரூபாய்க்கு என்ன ஆச்சு?", "నా ₹1,599కి ఏమైంది?", "আমার 1,599 টাকার order!",
+                                    "મારા 1,599 રૂપિયાનું શું?", "ನನ್ನ 1,599 ರೂಪಾಯಿಗೆ ಏನಾಯ್ತು?", "ਮੇਰੇ 1,599 ਰੁਪਏ ਦਾ ਕੀ?"])
+def test_wrong_facts_are_refused_in_every_language(browser, sarvam, answer):
+    sarvam.answer = answer
+    assert browser.post(body()).status_code == 502

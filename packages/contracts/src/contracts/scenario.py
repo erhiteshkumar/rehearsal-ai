@@ -13,10 +13,24 @@ Setback = Literal["worsened", "limits_broken", "unchanged", "unidentified"]
 # Accept ungrouped, Indian-grouped and Western-grouped rupee amounts.
 RUPEE_NUMBER = (
     r"(?:\d{1,3}(?:,\d{3})+|\d{1,2}(?:,\d{2})+,\d{3}|\d+)"
-    r"(?:\.\d{1,2})?(?!\w|[.,]\d)"
+    r"(?:\.\d{1,2})?(?![A-Za-z_\d]|[.,]\d)"  # Indian languages attach endings, as in "₹1,499க்கு".
 )
 RUPEES = re.compile(r"₹\s*" + RUPEE_NUMBER)
-ORDER_ID = re.compile(r"(?<![\w-])[A-Za-z]+-\d+(?![\w-])")
+# An ending such as "RH-2048-এর" is part of the sentence, not of the ID.
+ID_END = r"(?!-?[A-Za-z_\d]|-(?!\w))"
+ORDER_ID = re.compile(r"(?<![\w-])[A-Za-z]+-\d+" + ID_END)
+SCRIPTS = {"hi-IN": ("Hindi", "Devanagari", "\u0900", "\u097f"), "bn-IN": ("Bengali", "Bengali", "\u0980", "\u09ff"),
+           "ta-IN": ("Tamil", "Tamil", "\u0b80", "\u0bff"), "te-IN": ("Telugu", "Telugu", "\u0c00", "\u0c7f"),
+           "gu-IN": ("Gujarati", "Gujarati", "\u0a80", "\u0aff"), "kn-IN": ("Kannada", "Kannada", "\u0c80", "\u0cff"),
+           "pa-IN": ("Punjabi", "Gurmukhi", "\u0a00", "\u0a7f")}
+
+
+def uses_script(language: str, text: str) -> bool:
+    """Whether the text has letters in the language's own script."""
+    if language not in SCRIPTS:
+        return False
+    *_, first, last = SCRIPTS[language]
+    return any(char.isalpha() and first <= char <= last for char in text)
 
 
 def fact_tokens(fact_id: str, text: str) -> set[str | Decimal]:
@@ -194,8 +208,19 @@ class Scenario(BaseModel):
 
     @model_validator(mode="after")
     def check_speech_script(self) -> Self:
-        if self.language == "hi-IN":
-            for turn in self.turns:
-                if not any(char.isalpha() and "\u0900" <= char <= "\u097f" for char in turn.speech):
-                    raise ValueError("Hindi speech must use Devanagari script.")
+        if self.language in SCRIPTS:
+            name, script, *_ = SCRIPTS[self.language]
+            if not all(uses_script(self.language, turn.speech) for turn in self.turns):
+                raise ValueError(f"{name} speech must use {script} script.")
         return self
+
+
+class Translation(BaseModel):
+    """The spoken parts of a scenario in another language. Coaching and facts stay the same."""
+
+    model_config = ConfigDict(extra="forbid")
+    label: Text
+    greeting: Text
+    writing_rule: Text = Field(description="Replaces the scenario's dialogue rule about writing Hindi.")
+    lines: list[Text] = Field(description="The character's lines, in turn order.")
+    replies: list[Text] = Field(description="The sample replies, in turn order.")

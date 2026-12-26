@@ -3,7 +3,7 @@ from pathlib import Path
 
 import httpx
 import pytest
-from evaluation_engine import CHAT_TIMEOUT, PRISM_TIMEOUT, evaluate
+from evaluation_engine import CHAT_TIMEOUT, PRISM_TIMEOUT, _script_rule, evaluate
 from sarvam_adapters.translate import SarvamError
 from scenario_engine import load_scenario
 from voice_engine import Line
@@ -163,3 +163,11 @@ def test_the_rewrite_is_asked_for_in_the_learners_script(reply, expected, unwant
     request = next(body for body in requests if "messages" in body)["messages"][-1]["content"]
     assert expected in request.split(reply)[1]
     assert unwanted not in request
+
+
+def test_better_replies_match_the_script_of_the_original():
+    rule = _script_rule
+    assert "Tamil words in Tamil" in rule("உங்க order ID?", "ta-IN")
+    assert "Tamil typed in Latin letters" in rule("Unga order ID?", "ta-IN")
+    assert "Devanagari" in rule("आपका order ID?", "hi-IN")
+    assert "Hinglish" in rule("Aapka order ID?", "hi-IN")

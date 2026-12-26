@@ -55,7 +55,8 @@ CREATE TABLE IF NOT EXISTS sessions (
     id TEXT PRIMARY KEY, owner TEXT NOT NULL, created REAL NOT NULL,
     history TEXT NOT NULL, mood TEXT NOT NULL, version INTEGER DEFAULT 0,
     finished INTEGER DEFAULT 0, lease TEXT, busy_until REAL DEFAULT 0,
-    scenario TEXT, opened INTEGER DEFAULT 0, moments TEXT DEFAULT '[]'
+    scenario TEXT, opened INTEGER DEFAULT 0, moments TEXT DEFAULT '[]',
+    language TEXT DEFAULT 'hi-IN'
 );
 CREATE TABLE IF NOT EXISTS interviews (
     id TEXT PRIMARY KEY, owner TEXT NOT NULL, created REAL NOT NULL,
@@ -86,7 +87,8 @@ def transaction():
             db.executescript(_SCHEMA)
             # Older databases lack these columns.
             columns = {row["name"] for row in db.execute("PRAGMA table_info(sessions)")}
-            for name, kind in (("scenario", "TEXT"), ("opened", "INTEGER DEFAULT 0"), ("moments", "TEXT DEFAULT '[]'")):
+            for name, kind in (("scenario", "TEXT"), ("opened", "INTEGER DEFAULT 0"), ("moments", "TEXT DEFAULT '[]'"),
+                               ("language", "TEXT DEFAULT 'hi-IN'")):
                 if name not in columns:
                     db.execute(f"ALTER TABLE sessions ADD COLUMN {name} {kind}")
             # Expiry must commit even when a subsequent read returns 404.
@@ -129,14 +131,14 @@ def check_limits(db, client: Client, limits: Limits, *kinds, advice="Use the scr
         raise HTTPException(429, f"Live usage limit reached. {advice}", headers=headers)
 
 
-def start(client: Client, limits: Limits, opening, scenario=None):
-    """`scenario` holds a personal interview as JSON. Without it, the session uses the delayed order."""
+def start(client: Client, limits: Limits, opening, scenario=None, language="hi-IN"):
+    """`scenario` holds a personal interview as JSON. Without it, the session uses the delayed order in `language`."""
     with transaction() as (db, now):
         check_limits(db, client, limits, "turn", "start")
         sid = str(uuid4())
         history = [{"speaker": "customer", "text": opening.speech}]
-        db.execute("INSERT INTO sessions(id,owner,created,history,mood,scenario) VALUES (?,?,?,?,?,?)",
-                   (sid, client.owner, now, json.dumps(history), opening.mood, scenario))
+        db.execute("INSERT INTO sessions(id,owner,created,history,mood,scenario,language) VALUES (?,?,?,?,?,?,?)",
+                   (sid, client.owner, now, json.dumps(history), opening.mood, scenario, language))
         db.execute("INSERT INTO events VALUES (?,?,?,'start')", (now, client.owner, client.peer))
         return read(db, sid, client)
 
@@ -147,7 +149,7 @@ def read(db, sid: str, client: Client):
         raise HTTPException(404, "Session not found or expired.")
     return dict(id=sid, history=json.loads(row["history"]), mood=row["mood"],
                 version=row["version"], finished=bool(row["finished"]),
-                moments=json.loads(row["moments"]),
+                moments=json.loads(row["moments"]), language=row["language"],
                 scenario=json.loads(row["scenario"]) if row["scenario"] else None)
 
 

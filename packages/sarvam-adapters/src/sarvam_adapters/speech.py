@@ -24,6 +24,7 @@ class SpeechModel:
     timeout: float
     mood_prefixes: Mapping[str, str] = field(default_factory=dict)
     temperature: float | None = None  # Higher is more expressive. None keeps the service default.
+    speaker: str | None = None  # Replaces the caller's speaker, for a model that needs its own.
     label: str | None = None  # Shown and logged instead of the ID, for a model that must not be named.
 
     @property
@@ -88,7 +89,7 @@ def synthesize(
                     "text": prompt,
                     "language_code": language_code,
                     "model": model.id,
-                    "speaker": speaker,
+                    "speaker": model.speaker or speaker,
                 } | ({} if model.temperature is None else {"temperature": model.temperature}),
                 follow_redirects=False,
                 timeout=model.timeout,

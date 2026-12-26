@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import delayedOrder from "../../../../../scenarios/customer-support/delayed-order.json";
+import languages from "../../../../../scenarios/customer-support/languages/delayed-order.json";
 import { limitMessage, readLimit, type Limit } from "./limits";
 import { playbackEnded } from "./playback";
 import { MoodPath } from "./Mood";
@@ -15,6 +16,8 @@ export const TURNS_URL = "/api/scenarios/delayed-order/turns";
 const SAMPLES_URL = "/api/scenarios/delayed-order/samples";
 
 const sampleReplies = delayedOrder.turns.flatMap((turn) => turn.reply ?? []);
+export const HINDI = "hi-IN";
+export type Language = typeof HINDI | keyof typeof languages;
 const MAX_LENGTH = 500;
 
 type Session = {
@@ -23,6 +26,7 @@ type Session = {
   mood: string;
   history: Line[];
   finished: boolean;
+  language?: Language;
   scenario?: typeof delayedOrder | null; // Set only for a personal interview.
 };
 
@@ -89,13 +93,14 @@ const seconds = (ms: number) => `${(ms / 1000).toFixed(1)} s`;
 
 type Props = {
   samples?: number;
+  language?: Language;
   interview?: { id: string; stage: string };
   onPreview: () => void;
   onLeave?: () => void;
 };
 
 /** A live conversation. With `samples`, it first plays that many recorded replies by itself. */
-export default function Live({ samples = 0, interview, onPreview, onLeave }: Props) {
+export default function Live({ samples = 0, language = HINDI, interview, onPreview, onLeave }: Props) {
   const key = interview ? INTERVIEW_KEY : SUPPORT_KEY;
   const copy = interview ? INTERVIEW : SUPPORT;
   /** Begin again: rerun the Quick-Test, or open a conversation. */
@@ -131,7 +136,9 @@ export default function Live({ samples = 0, interview, onPreview, onLeave }: Pro
       const response = await (id ? fetch(`${SESSIONS}/${id}`, init)
         : interview ? fetch(`/api/interviews/${interview.id}/sessions`, {
           ...init, method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ stage: interview.stage }),
-        }) : fetch(SESSIONS, { ...init, method: "POST" }));
+        }) : fetch(SESSIONS, {
+          ...init, method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ language }),
+        }));
       if (response.status === 404 && id) {
         sessionStorage.removeItem(key);
         setSession(null);
@@ -206,7 +213,7 @@ export default function Live({ samples = 0, interview, onPreview, onLeave }: Pro
         if (signal.aborted) return;
       }
       for (let number = 1; current && !current.finished && number <= samples; number += 1) {
-        const response = await fetch(`${SAMPLES_URL}/${number}`, { signal });
+        const response = await fetch(`${SAMPLES_URL}/${number}?language=${language}`, { signal });
         if (!response.ok) throw new Error("A sample recording is missing.");
         const clip = await response.blob();
         setProgress({ text: `Playing sample reply ${number} of ${samples}`, step: number * 2 - 2 });
@@ -335,10 +342,12 @@ export default function Live({ samples = 0, interview, onPreview, onLeave }: Pro
   );
 
   const { mood, finished, history: lines } = session;
-  const { agent_limits: limits, facts, language, persona, playbook } = session.scenario ?? delayedOrder;
+  const { agent_limits: limits, facts, persona, playbook } = session.scenario ?? delayedOrder;
+  const spokenLanguage = session.scenario?.language ?? language;
+  const translated = language === HINDI ? null : languages[language];
   const agentFacts = facts.filter((fact) => fact.agent_only);
   const moodNames = playbook.moods;
-  const sample = interview ? undefined : sampleReplies[session.version];
+  const sample = interview ? undefined : (translated?.replies ?? sampleReplies)[session.version];
 
   if (report) return (
     <Report report={report} mood={mood} moodNames={moodNames} customer={persona.name} history={lines}
@@ -393,7 +402,7 @@ export default function Live({ samples = 0, interview, onPreview, onLeave }: Pro
                 <span className={`text-sm font-semibold ${line.speaker === "customer" ? "text-teal-200" : "text-brand"}`}>
                   {line.speaker === "customer" ? persona.name : "You"}
                 </span>
-                <p lang={line.speaker === "customer" ? language.split("-")[0] : undefined} className="mt-1 text-lg leading-relaxed break-words">{line.text}</p>
+                <p lang={line.speaker === "customer" ? spokenLanguage.split("-")[0] : undefined} className="mt-1 text-lg leading-relaxed break-words">{line.text}</p>
               </li>
             ))}
           </ol>
@@ -474,7 +483,7 @@ export default function Live({ samples = 0, interview, onPreview, onLeave }: Pro
               <form onSubmit={send} className="mt-6">
                 <label htmlFor="reply" className="font-semibold">Or type your reply</label>
                 <textarea id="reply" ref={input} rows={3} maxLength={MAX_LENGTH} value={reply} readOnly={busy}
-                  onChange={(event) => setReply(event.target.value)} placeholder={copy.placeholder}
+                  onChange={(event) => setReply(event.target.value)} placeholder={translated ? (language === "en-IN" ? "Type in English" : `Type in ${translated.label} or English`) : copy.placeholder}
                   className="mt-2 block w-full rounded-lg border border-edge bg-white p-3 placeholder:text-muted read-only:bg-well read-only:text-muted" />
                 <div className="mt-4 flex flex-wrap gap-3">
                   <button type="submit" disabled={busy || recorder.recording || !reply.trim()} className={primary}>

@@ -6,7 +6,7 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 
 import httpx
-from contracts.scenario import ORDER_ID, Criterion, Playbook, Scenario, fact_tokens
+from contracts.scenario import ORDER_ID, SCRIPTS, Criterion, Playbook, Scenario, fact_tokens, uses_script
 from emotion_engine import THRESHOLD
 from sarvam_adapters.translate import SarvamError
 from sarvam_adapters.turn import chat_reply, yes_probabilities
@@ -162,10 +162,14 @@ def _weakest_reply(play: Playbook, missed: Sequence[str], answers: Sequence[Mapp
     return 0 if set(play.opening_checks).intersection(missed) else len(answers) - 1
 
 
-def _script_rule(reply: str) -> str:
-    """Match how the learner writes. The customer's lines are in Devanagari, which the model tends to copy."""
-    if any("\u0900" <= char <= "\u097f" for char in reply):
-        return "Write Hindi words in Devanagari and English words in Latin letters, like the original reply."
+def _script_rule(reply: str, language: str) -> str:
+    """Match how the learner writes. The model tends to copy the script of the customer's lines."""
+    if uses_script(language, reply):
+        name, script, *_ = SCRIPTS[language]
+        return f"Write {name} words in {script} and English words in Latin letters, like the original reply."
+    if language in SCRIPTS and language != "hi-IN":
+        return (f"Use only Latin letters, like the original reply. If it is {SCRIPTS[language][0]} typed in Latin letters, "
+                "answer the same way. If it is English, answer in English.")
     return ("Use only Latin letters, like the original reply. If it is Hinglish, answer in everyday Hinglish "
             "such as \"aapko update dunga\". If it is English, answer in English.")
 
@@ -200,7 +204,7 @@ def _improve(scenario: Scenario, before: Sequence[Line], original: Quote, missed
             "Do not add facts, promises or contact methods that are not listed above.",
             "Return only the rewritten reply, with no quotation marks or explanation.",
         ])},
-        {"role": "user", "content": f"{play.character}: {before[-1].text}\nOriginal reply: {original.text}\n\n{_script_rule(original.text)}"},
+        {"role": "user", "content": f"{play.character}: {before[-1].text}\nOriginal reply: {original.text}\n\n{_script_rule(original.text, scenario.language)}"},
     ], key, client=client, timeout=CHAT_TIMEOUT, model=CHAT_MODEL)
     text = restore_order_id(scenario, text.strip("\"“” \n"))
 

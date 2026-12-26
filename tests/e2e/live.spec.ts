@@ -389,6 +389,24 @@ test("the Quick-Test plays the opening before the first sample", async ({ page }
   await expect(page.getByTestId("quick-progress")).toHaveText("Playing sample reply 1 of 2");
 });
 
+test("runs the Quick-Test in the chosen language", async ({ page }) => {
+  await openLive(page, [{ json: turn() }, { json: turn() }], "Judge Quick-Test");
+  await page.route(TURNS, (route) => route.fulfill({ json: { available: true, samples: 2, languages: ["hi-IN", "en-IN", "ta-IN"] } }));
+  await page.route("**/samples/*", (route) => route.fulfill({ contentType: "audio/wav", body: wav() }));
+  await page.reload();
+  await page.getByRole("button", { name: "Judge Quick-Test" }).click();
+  const menu = page.getByLabel("Quick-Test language");
+  await expect(menu.getByRole("option")).toHaveText(["Hindi + Hinglish", "English", "Tamil"]);
+  const started = page.waitForRequest((request) => request.method() === "POST" && request.url().endsWith("/api/sessions") && request.postDataJSON().language === "ta-IN");
+  const sample = page.waitForRequest(/samples\/1\?language=ta-IN/);
+  await menu.selectOption("Tamil");
+  await started;
+  await sample;
+  await expect(page.getByRole("log").locator("[lang=ta]").first()).toBeVisible();
+  await page.getByRole("button", { name: "Live conversation" }).click();
+  await expect(menu).toHaveCount(0);
+});
+
 test("a learner can take over from the Quick-Test", async ({ page }) => {
   await page.route("**/samples/*", (route) => route.fulfill({ body: wav(5), contentType: "audio/wav" }));
   const sent = await openLive(page, [{ json: turn() }], "Judge Quick-Test");

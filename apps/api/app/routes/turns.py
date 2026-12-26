@@ -26,14 +26,22 @@ from voice_engine import LIVE_FLASH, Line, run_turn
 
 from app import sessions
 from app.audio import recorded_wav
-from app.routes.scenarios import delayed_order, get_scenarios_dir
+from app.routes.scenarios import HINDI, get_scenarios_dir, support_scenarios
 
 router = APIRouter()
 logger = logging.getLogger(__name__)
-SPEAKERS = {"hi-IN": "shubh_hi_customer", "en-IN": "zarina_en_conversation"}
+INTERVIEWER = "zarina_en_conversation"
+CUSTOMERS = {HINDI: "shubh_hi_customer", "en-IN": "deven_en_conversation", "ta-IN": "arun_ta_customer",
+             "te-IN": "srinath_te_customer", "bn-IN": "arnab_bn_conversation",
+             "gu-IN": "bhavik_gu_conversation", "kn-IN": "darshan_kn_customer", "pa-IN": "anand_pa_customer"}
 COOKIE = "rehearsal_client"
 REPORT = TypeAdapter(Report)
 OPENINGS: dict[tuple[str, str], SpeechClip] = {}  # Openings that are the same for everyone, so they are paid for once.
+
+
+class StartRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    language: str = HINDI
 
 
 class TurnRequest(BaseModel):
@@ -45,6 +53,7 @@ class TurnRequest(BaseModel):
 class Availability(BaseModel):
     available: bool
     samples: int
+    languages: list[str]  # Those with every Quick-Test recording.
     retry_after: int | None = None  # Seconds until the hourly limit frees a place.
     used_up: bool = False  # The total limit is reached. It does not reset by itself.
 
@@ -66,31 +75,35 @@ class Session(BaseModel):
     mood: Mood
     version: int
     finished: bool
+    language: str = HINDI  # Used only without a scenario.
     scenario: Scenario | None = None  # Set only for a personal interview.
 
 
 def session_scenario(state: dict) -> Scenario:
-    return Scenario.model_validate(state["scenario"]) if state["scenario"] else delayed_order()
+    return Scenario.model_validate(state["scenario"]) if state["scenario"] else support_scenarios()[state["language"]]
 
 
 def session_voice(state: dict) -> tuple[str, Sequence[SpeechModel]]:
     """The speaker and models for a session.
 
     The support customer uses the unreleased voice if it is set up, because that voice can follow the mood.
-    Its real name stays on the server. Flash backs it up with the same speaker, and together
-    their timeouts match Flash alone, so a turn stays under the web proxy's limit.
+    Its real name stays on the server. Flash backs it up with the same speaker in Hindi, and with
+    a speaker of the language otherwise. Together their timeouts match Flash alone, so a turn
+    stays under the web proxy's limit.
     """
-    language = session_scenario(state).language
+    if state["scenario"]:
+        return INTERVIEWER, (LIVE_FLASH,)
     beta, speaker = os.getenv("VOICELAB_BETA_MODEL"), os.getenv("VOICELAB_SPEAKER")
-    if not state["scenario"] and beta and speaker:
+    if beta and speaker:
         try:
             moods = {str(mood): str(control) for mood, control in json.loads(os.getenv("VOICELAB_BETA_MOODS") or "{}").items()}
         except (ValueError, AttributeError):
             logger.warning("VOICELAB_BETA_MOODS is not valid JSON, so the customer uses Flash.")
         else:
             return speaker, (SpeechModel(beta, max_chars=500, timeout=5, mood_prefixes=moods, label="Beta"),
-                             replace(LIVE_FLASH, timeout=3))
-    return SPEAKERS[language], (LIVE_FLASH,)
+                             replace(LIVE_FLASH, timeout=3,
+                                     speaker=None if state["language"] == HINDI else CUSTOMERS[state["language"]]))
+    return CUSTOMERS[state["language"]], (LIVE_FLASH,)
 
 
 def moments(scenario: Scenario, history: Sequence[Line], state: dict) -> list[Moment]:
@@ -145,17 +158,21 @@ def enabled_limits() -> sessions.Limits:
     return limits
 
 
-def sample_clips() -> list[Path]:
+def sample_clips(language: str = HINDI) -> list[Path]:
     """Recorded agent replies for the Quick-Test, one per scripted reply. All or none."""
+    scenario = support_scenarios().get(language)
+    if not scenario:
+        return []
     folder = get_scenarios_dir() / "customer-support" / "samples"
-    replies = sum(turn.reply is not None for turn in delayed_order().turns)
-    clips = [folder / f"delayed-order-{number}.wav" for number in range(1, replies + 1)]
+    replies = sum(turn.reply is not None for turn in scenario.turns)
+    name = "delayed-order" if language == HINDI else f"delayed-order-{language}"
+    clips = [folder / f"{name}-{number}.wav" for number in range(1, replies + 1)]
     return clips if all(clip.is_file() for clip in clips) else []
 
 
 @router.get("/scenarios/delayed-order/samples/{number}")
-def sample_clip(number: int) -> FileResponse:
-    clips = sample_clips()
+def sample_clip(number: int, language: str = HINDI) -> FileResponse:
+    clips = sample_clips(language)
     if not 1 <= number <= len(clips):
         raise HTTPException(404, "Sample not found.")
     return FileResponse(clips[number - 1], media_type="audio/wav")
@@ -163,18 +180,23 @@ def sample_clip(number: int) -> FileResponse:
 
 @router.get("/scenarios/delayed-order/turns")
 def live_availability(owner: Owner) -> Availability:
-    samples, limits = len(sample_clips()), sessions.Limits.configured()
+    limits = sessions.Limits.configured()
+    samples, languages = len(sample_clips()), [language for language in support_scenarios() if sample_clips(language)]
     if not api_key() or not limits.enabled:
-        return Availability(available=False, samples=samples)
+        return Availability(available=False, samples=samples, languages=languages)
     with sessions.transaction() as (db, _):
         wait = sessions.wait_seconds(db, owner, limits, "turn", "start")
-    return Availability(available=not wait, samples=samples, used_up=wait == math.inf,
+    return Availability(available=not wait, samples=samples, languages=languages, used_up=wait == math.inf,
                         retry_after=math.ceil(wait) if 0 < wait < math.inf else None)
 
 
 @router.post("/sessions", status_code=201)
-def start_session(owner: Owner) -> Session:
-    return Session(**sessions.start(owner, enabled_limits(), delayed_order().turns[0]))
+def start_session(owner: Owner, body: StartRequest | None = None) -> Session:
+    language = body.language if body else HINDI
+    scenario = support_scenarios().get(language)
+    if not scenario or language not in CUSTOMERS:
+        raise HTTPException(422, "This language is not available.")
+    return Session(**sessions.start(owner, enabled_limits(), scenario.turns[0], language=language))
 
 
 @router.get("/sessions/{sid}")
@@ -273,7 +295,7 @@ def _take_turn(sid: UUID, version: int, reply: str | bytes, owner: sessions.Clie
             speech=turn.clip and Speech.of(turn.clip),
             timings_ms=turn.timings_ms,
             finished=last or (scenario.playbook.replies is None and turn.change.mood == "Relieved"),
-            scenario=state["scenario"],
+            scenario=state["scenario"], language=state["language"],
         )
         completed = result.model_dump(include={"history", "mood", "finished"})
         completed["moments"] = [*state["moments"], asdict(turn.change)]

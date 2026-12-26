@@ -1,22 +1,24 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
+import languages from "../../../../../scenarios/customer-support/languages/delayed-order.json";
 import scenario from "../../../../../scenarios/customer-support/delayed-order.json";
 import logo from "../../app/icon.svg";
 import Interview from "./Interview";
 import { limitFrom, limitMessage, type Limit } from "./limits";
-import Live, { TURNS_URL } from "./Live";
+import Live, { HINDI, TURNS_URL, type Language } from "./Live";
 import Preview from "./Preview";
 import VoiceLab from "./VoiceLab";
 import { Icon, primary, secondary } from "./ui";
 
 type Mode = "preview" | "quick" | "live" | "interview" | "voicelab";
-type Availability = { live: boolean; samples: number; limit?: Limit };
+type Availability = { live: boolean; samples: number; languages?: Language[]; limit?: Limit };
 
 const UNAVAILABLE: Availability = { live: false, samples: 0 };
 
 export default function Rehearsal() {
   const [mode, setMode] = useState<Mode>("preview");
+  const [language, setLanguage] = useState<Language>(HINDI);
   // null while checking. The scripted preview never depends on the answer.
   const [available, setAvailable] = useState<Availability | null>(null);
 
@@ -32,7 +34,7 @@ export default function Rehearsal() {
     fetch(TURNS_URL, { signal: controller.signal })
       .then((response) => (response.ok ? response.json() : { available: false, samples: 0 }))
       .then((data) => setAvailable({
-        live: data.available === true, samples: Number(data.samples) || 0,
+        live: data.available === true, samples: Number(data.samples) || 0, languages: data.languages,
         limit: limitFrom(data.retry_after, data.used_up === true),
       }))
       .catch(() => {
@@ -96,9 +98,19 @@ export default function Rehearsal() {
             </>
           ) : (
             <>
-              <Title eyebrow="Customer support / Hindi + Hinglish" title={scenario.title}>Help a customer whose delivery was due yesterday.</Title>
+              <Title title={scenario.title} eyebrow={mode === "quick" ? (
+                <label className="flex flex-wrap items-center gap-2">
+                  Customer support /
+                  <select aria-label="Quick-Test language" value={language} onChange={(event) => setLanguage(event.target.value as Language)}
+                    className="min-h-11 rounded-lg border border-edge bg-white px-3 text-ink">
+                    {(available?.languages ?? [HINDI]).map((code) => (
+                      <option key={code} value={code}>{code === HINDI ? "Hindi + Hinglish" : languages[code].label}</option>
+                    ))}
+                  </select>
+                </label>
+              ) : "Customer support / Hindi + Hinglish"}>Help a customer whose delivery was due yesterday.</Title>
               {mode === "preview" ? <Preview /> : (
-                <Live key={mode} samples={mode === "quick" ? available?.samples : 0} onPreview={() => setMode("preview")} />
+                <Live key={mode === "quick" ? language : mode} language={mode === "quick" ? language : HINDI} samples={mode === "quick" ? available?.samples : 0} onPreview={() => setMode("preview")} />
               )}
             </>
           )}
@@ -108,10 +120,10 @@ export default function Rehearsal() {
   );
 }
 
-function Title({ eyebrow, title, children }: { eyebrow: string; title: string; children: string }) {
+function Title({ eyebrow, title, children }: { eyebrow: ReactNode; title: string; children: string }) {
   return (
     <>
-      <p className="text-sm font-semibold text-brand">{eyebrow}</p>
+      <div className="text-sm font-semibold text-brand">{eyebrow}</div>
       <h1 className="mt-2 font-display text-3xl font-bold tracking-tight sm:text-4xl">{title}</h1>
       <p className="mt-2 text-muted">{children}</p>
     </>
