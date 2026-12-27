@@ -78,12 +78,16 @@ flowchart TB
     coach --> prism & llm
     interview --> prism & llm & doc
 
+    %% Keeps the bottom corner clear of GitHub's zoom buttons.
+    doc ~~~ space["&nbsp;<br/>&nbsp;<br/>&nbsp;<br/>&nbsp;<br/>&nbsp;<br/>&nbsp;<br/>&nbsp;<br/>&nbsp;"]
+
     classDef ours fill:#ccfbf1,stroke:#0f766e,color:#162e2b
     classDef theirs fill:#ffedd5,stroke:#c2410c,color:#162e2b
     classDef plain fill:#faf9f5,stroke:#57534e,color:#162e2b
     class web,api,turn,coach,interview,lab ours
     class saaras,prism,llm,bulbul,doc theirs
     class browser,db plain
+    style space fill:none,stroke:none
     style server fill:transparent,stroke:#0f766e
     style sarvam fill:transparent,stroke:#c2410c
 ```
