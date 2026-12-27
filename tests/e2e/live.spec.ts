@@ -408,6 +408,67 @@ test("runs the Quick-Test in the chosen language", async ({ page }) => {
   await expect(menu).toHaveCount(0);
 });
 
+test("back, forward and refresh keep the learner in the same section", async ({ page }) => {
+  const sent = await openLive(page, [{ json: turn() }]);
+  let created = 0;
+  page.on("request", (request) => { if (request.method() === "POST" && request.url().endsWith("/api/sessions")) created += 1; });
+  await expect(page).toHaveURL(/#live$/);
+  await reply(page, "Sorry for the delay.");
+  await expect(page.getByRole("status")).toHaveText("Rohan · Neutral");
+
+  await page.reload();
+  await expect(page.getByRole("log")).toContainText("Sorry for the delay.");
+
+  await page.getByRole("button", { name: "VoiceLab" }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("VoiceLab");
+  await page.getByRole("button", { name: "Resume interview" }).click();
+  await page.reload();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Resume interview");
+
+  await page.goBack();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("VoiceLab");
+  await page.goBack();
+  await expect(page.getByRole("log")).toContainText("Sorry for the delay.");
+  await page.goBack();
+  await expect(page.getByRole("button", { name: "Scripted preview" })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("button", { name: /Use sample reply/ })).toBeVisible();
+  await page.goForward();
+  await expect(page.getByRole("log")).toContainText("Sorry for the delay.");
+  expect(created).toBe(0);
+  expect(sent).toHaveLength(1);
+});
+
+test("a refresh, a link or Back never starts paid replies by itself", async ({ page }) => {
+  let created = 0;
+  await page.route(TURNS, (route) => route.fulfill({ json: { available: true, samples: 2 } }));
+  await page.route("**/api/sessions", (route) => { created += 1; return route.fulfill({ status: 502, json: {} }); });
+  await page.goto("/#live");
+  await expect(page.getByRole("button", { name: "Start conversation" })).toBeVisible();
+  await page.goto("/");
+  await page.getByRole("button", { name: "Judge Quick-Test" }).click();
+  await expect(page.getByText("Unable to open session.")).toBeVisible();
+  expect(created).toBe(1);
+
+  await page.reload();
+  const start = page.getByRole("button", { name: "Start Quick-Test" });
+  await expect(start).toBeVisible();
+  await page.getByRole("button", { name: "VoiceLab" }).click();
+  await page.goBack();
+  await expect(start).toBeVisible();
+  expect(created).toBe(1);
+  await start.click();
+  await expect(page.getByText("Unable to open session.")).toBeVisible();
+  expect(created).toBe(2);
+});
+
+test("a refresh explains when live practice is off", async ({ page }) => {
+  await page.route(TURNS, (route) => route.fulfill({ json: { available: false, samples: 2, retry_after: null, used_up: true } }));
+  await page.goto("/#quick");
+  await expect(page.getByRole("main").getByRole("alert")).toContainText("Live replies are unavailable");
+  await page.getByRole("button", { name: "Open Scripted preview" }).click();
+  await expect(page.getByRole("button", { name: /Use sample reply/ })).toBeVisible();
+});
+
 test("the language menu works from the keyboard", async ({ page }) => {
   await page.route("**/api/sessions", (route) => route.fulfill({ status: 502, json: {} }));
   await page.route(TURNS, (route) => route.fulfill({ json: { available: true, samples: 2, languages: ["hi-IN", "en-IN", "ta-IN", "te-IN"] } }));

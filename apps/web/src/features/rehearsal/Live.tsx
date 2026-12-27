@@ -76,7 +76,7 @@ const STAGES: [string, string][] = [
   ["speech", "Voice"],
 ];
 
-const SUPPORT_KEY = "delayed-order-session";
+export const SUPPORT_KEY = "delayed-order-session";
 export const INTERVIEW_KEY = "interview-session";
 const SESSIONS = "/api/sessions";
 /** Play a clip and wait for it to end. */
@@ -517,7 +517,7 @@ export default function Live({ samples = 0, language = HINDI, interview, onPrevi
   );
 }
 
-function LimitNotice({ limit, onPreview }: { limit: Limit; onPreview: () => void }) {
+export function LimitNotice({ limit, onPreview }: { limit: Limit; onPreview: () => void }) {
   return (
     <div role="alert" className="mt-6 flex flex-wrap items-center justify-between gap-4 rounded-xl border border-neutral bg-neutral-wash p-5">
       <div className="flex items-start gap-3">

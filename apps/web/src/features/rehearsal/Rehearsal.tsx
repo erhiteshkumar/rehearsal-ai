@@ -6,16 +6,20 @@ import scenario from "../../../../../scenarios/customer-support/delayed-order.js
 import logo from "../../app/icon.svg";
 import Interview from "./Interview";
 import { limitFrom, limitMessage, type Limit } from "./limits";
-import Live, { HINDI, TURNS_URL, type Language } from "./Live";
+import Live, { HINDI, LimitNotice, SUPPORT_KEY, TURNS_URL, type Language } from "./Live";
 import Preview from "./Preview";
 import Select from "./Select";
 import VoiceLab from "./VoiceLab";
-import { Icon, primary, secondary } from "./ui";
+import { card, Icon, primary, secondary } from "./ui";
 
-type Mode = "preview" | "quick" | "live" | "interview" | "voicelab";
+const MODES = ["preview", "quick", "live", "interview", "voicelab"] as const;
+type Mode = (typeof MODES)[number];
 type Availability = { live: boolean; samples: number; languages?: Language[]; limit?: Limit };
 
 const UNAVAILABLE: Availability = { live: false, samples: 0 };
+
+/** The open section is kept in the address, such as `/#live`, so Back, Forward, refresh and shared links work. */
+const modeInAddress = () => MODES.find((id) => id === window.location.hash.slice(1)) ?? "preview";
 
 export default function Rehearsal() {
   const [mode, setMode] = useState<Mode>("preview");
@@ -23,10 +27,23 @@ export default function Rehearsal() {
   // null while checking. The scripted preview never depends on the answer.
   const [available, setAvailable] = useState<Availability | null>(null);
 
-  // A shared link can open these two directly.
+  // Only a click starts paid replies. A refresh, a link or the Back button must not.
+  const [started, setStarted] = useState(false);
+
+  function open(next: Mode) {
+    if (next !== mode) window.history.pushState(null, "", next === "preview" ? window.location.pathname : `#${next}`);
+    setMode(next);
+    setStarted(true);
+  }
+
   useEffect(() => {
-    const linked = window.location.hash.slice(1);
-    if (linked === "voicelab" || linked === "interview") setMode(linked);
+    const follow = () => {
+      setMode(modeInAddress());
+      setStarted(false);
+    };
+    follow();
+    window.addEventListener("popstate", follow);
+    return () => window.removeEventListener("popstate", follow);
   }, []);
 
   const [checks, setChecks] = useState(0);
@@ -60,6 +77,31 @@ export default function Rehearsal() {
     { id: "voicelab", label: "VoiceLab", disabled: false },
   ];
 
+  function practice(section: "quick" | "live") {
+    const quick = section === "quick";
+    const onPreview = () => open("preview");
+    if (!available) {
+      return <p className={`mt-8 flex max-w-3xl items-center gap-3 ${card}`}><Icon name="spinner" className="text-brand" />Checking live practice…</p>;
+    }
+    // A conversation that is already open in this tab can always be resumed.
+    const resumes = !quick && sessionStorage.getItem(SUPPORT_KEY) !== null;
+    if (!started && !resumes) {
+      if (!available.live) return <LimitNotice limit={available.limit ?? {}} onPreview={onPreview} />;
+      if (quick && !available.samples) return null; // The note above explains why.
+      return (
+        <div className={`mt-8 max-w-3xl ${card}`}>
+          <p>{quick
+            ? "Two recorded agent replies play through the real pipeline, with sound. It takes about half a minute."
+            : "Rohan speaks first. Then reply by voice or by typing."}</p>
+          <button type="button" onClick={() => setStarted(true)} className={`mt-4 ${primary}`}>{quick ? "Start Quick-Test" : "Start conversation"}</button>
+        </div>
+      );
+    }
+    return (
+      <Live key={quick ? language : section} language={quick ? language : HINDI} samples={quick ? available.samples : 0} onPreview={onPreview} />
+    );
+  }
+
   return (
     <>
       <header className="border-b border-line">
@@ -70,7 +112,7 @@ export default function Rehearsal() {
           </strong>
           <div role="group" aria-label="Mode" className="flex flex-wrap gap-2 text-sm">
             {modes.map(({ id, label, disabled }) => (
-              <button key={id} type="button" disabled={disabled} aria-pressed={mode === id} onClick={() => setMode(id)}
+              <button key={id} type="button" disabled={disabled} aria-pressed={mode === id} onClick={() => open(id)}
                 className={`${mode === id ? primary : secondary} px-4`}>
                 {disabled && <Icon name="lock" />}
                 {label}
@@ -95,7 +137,7 @@ export default function Rehearsal() {
           ) : mode === "interview" ? (
             <>
               <Title eyebrow="Job interview / English" title="Resume interview">Add your resume and a job you want, then practise the interview out loud.</Title>
-              <Interview live={available?.live ?? false} onPreview={() => setMode("preview")} />
+              <Interview live={available?.live ?? false} onPreview={() => open("preview")} />
             </>
           ) : (
             <>
@@ -106,9 +148,7 @@ export default function Rehearsal() {
                     options={(available?.languages ?? [HINDI]).map((code) => ({ value: code, label: code === HINDI ? "Hindi + Hinglish" : languages[code].label }))} />
                 </div>
               ) : "Customer support / Hindi + Hinglish"}>Help a customer whose delivery was due yesterday.</Title>
-              {mode === "preview" ? <Preview /> : (
-                <Live key={mode === "quick" ? language : mode} language={mode === "quick" ? language : HINDI} samples={mode === "quick" ? available?.samples : 0} onPreview={() => setMode("preview")} />
-              )}
+              {mode === "preview" ? <Preview /> : practice(mode)}
             </>
           )}
         </section>
