@@ -404,8 +404,88 @@ test("runs the Quick-Test in the chosen language", async ({ page }) => {
   await started;
   await sample;
   await expect(page.getByRole("log").locator("[lang=ta]").first()).toBeVisible();
+
+  await expect(page).toHaveURL(/#quick\/ta-IN$/);
+  await page.reload();
+  await expect(page.getByRole("button", { name: "Start Quick-Test" })).toBeVisible();
+  await expect(menu).toHaveText("Tamil");
+});
+
+test("holds a separate live conversation in each language", async ({ page }) => {
+  const created: string[] = [];
+  const sessions: Record<string, any> = {};
+  await page.route(TURNS, (route) => route.fulfill({ json: { available: true, samples: 0 } }));
+  await page.route(/\/opening$/, (route) => route.fulfill({ status: 502, json: {} }));
+  await page.route("**/api/sessions", (route) => {
+    const { language } = route.request().postDataJSON();
+    created.push(language);
+    sessions[language] = { id: language, version: 0, mood: "Frustrated", finished: false, language,
+      history: [{ speaker: "customer", text: `First line ${language}` }] };
+    return route.fulfill({ status: 201, json: sessions[language] });
+  });
+  await page.route("**/api/sessions/*", (route) => route.fulfill({ json: sessions[route.request().url().split("/").pop()!] }));
+  await page.route("**/api/sessions/*/turns", (route) => {
+    const language = route.request().url().split("/").at(-2)!;
+    const state = sessions[language];
+    sessions[language] = { ...state, ...turn(), version: 1, history: [...state.history,
+      { speaker: "agent", text: route.request().postDataJSON().reply }, { speaker: "customer", text: "Next line" }] };
+    return route.fulfill({ json: sessions[language] });
+  });
+  await page.goto("/");
   await page.getByRole("button", { name: "Live conversation" }).click();
-  await expect(menu).toHaveCount(0);
+  const menu = page.getByRole("combobox", { name: "Conversation language" });
+  const log = page.getByRole("log");
+  const choose = async (name: string) => {
+    await menu.click();
+    await page.getByRole("option", { name }).click();
+  };
+  await expect(log).toContainText("First line hi-IN");
+  await reply(page, "Hindi reply");
+  await expect(log).toContainText("Next line");
+
+  // Every language is offered, even without Quick-Test recordings.
+  await menu.click();
+  await expect(page.getByRole("option")).toHaveCount(8);
+  await page.getByRole("option", { name: "Tamil" }).click();
+  await expect(log).toContainText("First line ta-IN");
+  await expect(log).not.toContainText("Hindi reply");
+  await expect(log.locator("[lang=ta]")).toHaveCount(1);
+  await expect(page.getByPlaceholder("Type in Tamil or English")).toBeVisible();
+  await expect(page).toHaveURL(/#live\/ta-IN$/);
+  await reply(page, "Tamil reply");
+  await expect(log).toContainText("Next line");
+
+  await page.reload();
+  await expect(menu).toHaveText("Tamil");
+  await expect(log).toContainText("Tamil reply");
+  await choose("Hindi + Hinglish");
+  await expect(log).toContainText("Hindi reply");
+  await expect(page).toHaveURL(/#live$/);
+  expect(created).toEqual(["hi-IN", "ta-IN"]);
+});
+
+test("a link opens a live conversation in its language without starting it", async ({ page }) => {
+  let language = "";
+  await page.route(TURNS, (route) => route.fulfill({ json: { available: true, samples: 2 } }));
+  await page.route("**/api/sessions", (route) => {
+    language = route.request().postDataJSON().language;
+    return route.fulfill({ status: 502, json: {} });
+  });
+  await page.goto("/#live/te-IN");
+  const menu = page.getByRole("combobox", { name: "Conversation language" });
+  const start = page.getByRole("button", { name: "Start conversation" });
+  await expect(menu).toHaveText("Telugu");
+  await menu.click();
+  await page.getByRole("option", { name: "Kannada" }).click();
+  await expect(start).toBeVisible();
+  expect(language).toBe("");
+  await start.click();
+  await expect(page.getByText("Unable to open session.")).toBeVisible();
+  expect(language).toBe("kn-IN");
+
+  await page.goto("/#live/fr-FR");
+  await page.reload();
+  await expect(menu).toHaveText("Hindi + Hinglish");
 });
 
 test("back, forward and refresh keep the learner in the same section", async ({ page }) => {
@@ -529,6 +609,10 @@ test("fits a phone screen with controls big enough to tap", async ({ page }) => 
     for (const box of await page.getByRole("button").all()) expect((await box.boundingBox())!.height).toBeGreaterThanOrEqual(44);
   };
   await openLive(page, [{ json: turn({ finished: true }) }]);
+  await page.getByRole("combobox", { name: "Conversation language" }).click();
+  await expect(page.getByRole("listbox")).toBeVisible();
+  await fits();
+  await page.keyboard.press("Escape");
   await fakeReports(page, [{ json: report }]);
   await reply(page, "Sorry");
   await expect(page.getByRole("region", { name: "Prism scores" })).toBeVisible();

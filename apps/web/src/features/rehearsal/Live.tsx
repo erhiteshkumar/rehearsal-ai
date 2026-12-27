@@ -18,6 +18,9 @@ const SAMPLES_URL = "/api/scenarios/delayed-order/samples";
 const sampleReplies = delayedOrder.turns.flatMap((turn) => turn.reply ?? []);
 export const HINDI = "hi-IN";
 export type Language = typeof HINDI | keyof typeof languages;
+export const LANGUAGES = [HINDI, ...Object.keys(languages)] as Language[];
+export const languageOptions = (codes: Language[]) =>
+  codes.map((code) => ({ value: code, label: code === HINDI ? "Hindi + Hinglish" : languages[code].label }));
 const MAX_LENGTH = 500;
 
 type Session = {
@@ -76,7 +79,8 @@ const STAGES: [string, string][] = [
   ["speech", "Voice"],
 ];
 
-export const SUPPORT_KEY = "delayed-order-session";
+/** Each language keeps its own conversation, so changing the language never loses one. */
+export const supportKey = (language: Language) => `delayed-order-session${language === HINDI ? "" : `-${language}`}`;
 export const INTERVIEW_KEY = "interview-session";
 const SESSIONS = "/api/sessions";
 /** Play a clip and wait for it to end. */
@@ -101,7 +105,7 @@ type Props = {
 
 /** A live conversation. With `samples`, it first plays that many recorded replies by itself. */
 export default function Live({ samples = 0, language = HINDI, interview, onPreview, onLeave }: Props) {
-  const key = interview ? INTERVIEW_KEY : SUPPORT_KEY;
+  const key = interview ? INTERVIEW_KEY : supportKey(language);
   const copy = interview ? INTERVIEW : SUPPORT;
   /** Begin again: rerun the Quick-Test, or open a conversation. */
   const begin = (id: string | null) => void (samples ? runQuickTest() : openSession(id));

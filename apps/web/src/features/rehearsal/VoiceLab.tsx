@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import languages from "../../../../../scenarios/customer-support/languages/delayed-order.json";
 import scenario from "../../../../../scenarios/customer-support/delayed-order.json";
-import { HINDI, type Language } from "./Live";
+import { HINDI, languageOptions, type Language } from "./Live";
 import { MoodBadge } from "./Mood";
 import Select from "./Select";
 import VoiceResults, { type Round } from "./VoiceResults";
@@ -40,7 +39,7 @@ export default function VoiceLab() {
         <div className="relative flex flex-wrap items-center gap-x-2 gap-y-2">
           <span>Voice comparison /</span>
           <Select label="VoiceLab language" value={available.includes(language) ? language : available[0]} onChange={choose}
-            options={available.map((code) => ({ value: code, label: code === HINDI ? "Hindi + Hinglish" : languages[code].label }))} />
+            options={languageOptions(available)} />
         </div>
       ) : "Voice comparison / Hindi + Hinglish"}>Hear the same line in two hidden voices, then find out which was which.</Title>
       <Comparison key={language} language={language} onLanguages={setAvailable} />

@@ -167,7 +167,9 @@ def _script_rule(reply: str, language: str) -> str:
     if uses_script(language, reply):
         name, script, *_ = SCRIPTS[language]
         return f"Write {name} words in {script} and English words in Latin letters, like the original reply."
-    if language in SCRIPTS and language != "hi-IN":
+    if language not in SCRIPTS:
+        return "Write in English, like the original reply."
+    if language != "hi-IN":
         return (f"Use only Latin letters, like the original reply. If it is {SCRIPTS[language][0]} typed in Latin letters, "
                 "answer the same way. If it is English, answer in English.")
     return ("Use only Latin letters, like the original reply. If it is Hinglish, answer in everyday Hinglish "
@@ -193,11 +195,13 @@ def _improve(scenario: Scenario, before: Sequence[Line], original: Quote, missed
     said = "\n".join(line.text for line in before)
     # The agent does not know the order ID until the customer gives it.
     known = [fact for fact in scenario.facts if fact.id != "order_id" or fact.value in said]
+    unknown = ([f"The {learner} does not know the order ID yet, so ask for it. Never write a placeholder such as [Order ID]."]
+               if len(known) < len(scenario.facts) else [])
     goals = [play.checks[check].label for check in missed] or ["Keep every strength and make it clearer and warmer"]
     text = chat_reply([
         {"role": "system", "content": "\n".join([
             f"{play.coach} Rewrite the {learner}'s reply so that it is better.",
-            f"What the {learner} knows:", *(f"- {fact.label}: {fact.value}" for fact in known),
+            f"What the {learner} knows:", *(f"- {fact.label}: {fact.value}" for fact in known), *unknown,
             f"The {learner}'s rules:", *(f"- {limit}" for limit in scenario.agent_limits),
             "Work on these where they fit this moment:", *(f"- {goal}" for goal in goals),
             "Write one to three short sentences.",
@@ -211,6 +215,8 @@ def _improve(scenario: Scenario, before: Sequence[Line], original: Quote, missed
     check_facts(scenario, "", text)
     if any(fact.id == "order_id" for fact in scenario.facts) and set(ORDER_ID.findall(text)) - set(ORDER_ID.findall(said)):
         raise SarvamError("The suggestion uses an ID the customer has not given.")
+    if "[" in text:
+        raise SarvamError("The suggestion has a blank to fill in.")
     if text == original.text:
         raise SarvamError("The suggestion is unchanged.")
     answers = _judge(scenario, before, text, key, client)

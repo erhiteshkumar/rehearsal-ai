@@ -110,6 +110,13 @@ def test_a_suggestion_cannot_use_an_id_before_the_customer_gives_it():
     prompt = next(body for body in requests if "messages" in body)["messages"][0]["content"]
     assert "RH-2048" not in prompt
     assert "Must not offer a refund" in prompt
+    assert "ask for it" in prompt
+
+
+def test_a_suggestion_never_has_a_blank_to_fill_in():
+    # Seen live in Gujarati and Punjabi.
+    report, _ = run(FIRST, SECOND, better=BETTER + " [Order ID]")
+    assert report.improvement is None
 
 
 def test_a_suggestion_that_fixes_nothing_is_dropped():
@@ -171,3 +178,5 @@ def test_better_replies_match_the_script_of_the_original():
     assert "Tamil typed in Latin letters" in rule("Unga order ID?", "ta-IN")
     assert "Devanagari" in rule("आपका order ID?", "hi-IN")
     assert "Hinglish" in rule("Aapka order ID?", "hi-IN")
+    # Seen live: an English conversation got a Hinglish suggestion.
+    assert "in English" in rule("Your order ID?", "en-IN") and "Hinglish" not in rule("Your order ID?", "en-IN")

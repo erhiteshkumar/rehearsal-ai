@@ -8,7 +8,7 @@
 
 **[Try the live demo](https://rehearsal.hisabai.in)** · **[Watch the 3-minute video](https://youtu.be/Rp4GjEED464)** · **[Practise an interview](https://rehearsal.hisabai.in/#interview)** · **[Open VoiceLab](https://rehearsal.hisabai.in/#voicelab)**
 
-Rehearsal AI lets a support agent practise a difficult Hindi/Hinglish call with an AI customer who reacts to what they say, then coaches them on their replies. A one-click demo of the call also runs in English, Tamil, Telugu, Bengali, Gujarati, Kannada and Punjabi. Job seekers can upload a resume and practise an interview for a job they want. VoiceLab is a blind listening test that compares two AI voices reading the same lines. This is an entry for the [Sarvam AI Year-End Hackathon](https://www.sarvam.ai/year-end-hackathon).
+Rehearsal AI lets a support agent practise a difficult Hindi/Hinglish call with an AI customer who reacts to what they say, then coaches them on their replies. The same call also runs in English, Tamil, Telugu, Bengali, Gujarati, Kannada and Punjabi. Job seekers can upload a resume and practise an interview for a job they want. VoiceLab is a blind listening test that compares two AI voices reading the same lines. This is an entry for the [Sarvam AI Year-End Hackathon](https://www.sarvam.ai/year-end-hackathon).
 
 ![A finished Quick-Test: the customer has moved from frustrated to relieved after two replies](.github/images/conversation.png)
 
@@ -20,7 +20,7 @@ Rehearsal AI lets a support agent practise a difficult Hindi/Hinglish call with 
 4. Open **Resume interview** and choose **Use the sample resume**. See how a made-up resume matches a job, then start one of three interview stages.
 5. Open **VoiceLab**, choose a language, listen to the short pairs and pick the voice that fits the mood better. The voice names appear after the mood pairs: six in Hindi and Hinglish, four in each other language.
 
-Choose **Live conversation** to reply in your own words by voice or text. The demo has a fixed number of live attempts. If they run out, the **Scripted preview**, the sample resume match and VoiceLab still work.
+Choose **Live conversation** to reply in your own words by voice or text, in any of the eight languages in the menu above the title. Each language keeps its own conversation, and a link such as `/#live/ta-IN` opens it in Tamil. The demo has a fixed number of live attempts. If they run out, the **Scripted preview**, the sample resume match and VoiceLab still work.
 
 | Coaching report | Resume interview | VoiceLab |
 | --- | --- | --- |
@@ -55,7 +55,7 @@ Practising that exchange takes a partner who can react to the agent’s words. A
 
 **Track: Beta Testers (Early Access).** VoiceLab compares Bulbul Flash with an unreleased voice, which is only ever labelled “Beta”. On the live site, the customer in the Judge Quick-Test and Live conversation uses the Beta voice too, so the learner can hear his mood. If Beta fails, Bulbul Flash speaks instead and the page says so. Interviews use Bulbul Flash.
 
-**What works today:** one customer-support scenario in Hindi and Hinglish, and resume-based job interviews in English, both by voice or text with a coaching report, plus the VoiceLab comparison in eight languages. The Judge Quick-Test runs the same support call in seven more languages: English, Tamil, Telugu, Bengali, Gujarati, Kannada and Punjabi. Interviews in Hindi, and choosing a language in Live conversation, are next steps.
+**What works today:** one customer-support scenario in Hindi and Hinglish, and resume-based job interviews in English, both by voice or text with a coaching report, plus the VoiceLab comparison in eight languages. The Judge Quick-Test and Live conversation run the same support call in seven more languages: English, Tamil, Telugu, Bengali, Gujarati, Kannada and Punjabi. Interviews in Hindi are a next step.
 
 ### Resume interview
 

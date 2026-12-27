@@ -1,12 +1,11 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import languages from "../../../../../scenarios/customer-support/languages/delayed-order.json";
 import scenario from "../../../../../scenarios/customer-support/delayed-order.json";
 import logo from "../../app/icon.svg";
 import Interview from "./Interview";
 import { limitFrom, limitMessage, type Limit } from "./limits";
-import Live, { HINDI, LimitNotice, SUPPORT_KEY, TURNS_URL, type Language } from "./Live";
+import Live, { HINDI, languageOptions, LANGUAGES, LimitNotice, supportKey, TURNS_URL, type Language } from "./Live";
 import Preview from "./Preview";
 import Select from "./Select";
 import VoiceLab from "./VoiceLab";
@@ -18,27 +17,47 @@ type Availability = { live: boolean; samples: number; languages?: Language[]; li
 
 const UNAVAILABLE: Availability = { live: false, samples: 0 };
 
-/** The open section is kept in the address, such as `/#live`, so Back, Forward, refresh and shared links work. */
-const modeInAddress = () => MODES.find((id) => id === window.location.hash.slice(1).split("/")[0]) ?? "preview";
+/** The open section and its language are kept in the address, such as `/#live/ta-IN`, so Back, Forward, refresh and shared links work. */
+function readAddress() {
+  const [section, code] = window.location.hash.slice(1).split("/");
+  return {
+    mode: MODES.find((id) => id === section) ?? "preview",
+    language: LANGUAGES.find((id) => id === code) ?? HINDI,
+  };
+}
+const hasLanguages = (mode: Mode) => mode === "quick" || mode === "live";
+const addressOf = (mode: Mode, language: Language) =>
+  mode === "preview" ? window.location.pathname : `#${mode}${hasLanguages(mode) && language !== HINDI ? `/${language}` : ""}`;
 
 export default function Rehearsal() {
   const [mode, setMode] = useState<Mode>("preview");
-  const [language, setLanguage] = useState<Language>(HINDI);
+  const [chosen, setChosen] = useState<Language>(HINDI);
   // null while checking. The scripted preview never depends on the answer.
   const [available, setAvailable] = useState<Availability | null>(null);
+
+  // The Quick-Test needs recordings in the language. A conversation does not.
+  const offered = mode === "quick" ? available?.languages ?? [HINDI] : LANGUAGES;
+  const language = offered.includes(chosen) ? chosen : HINDI;
 
   // Only a click starts paid replies. A refresh, a link or the Back button must not.
   const [started, setStarted] = useState(false);
 
   function open(next: Mode) {
-    if (next !== mode) window.history.pushState(null, "", next === "preview" ? window.location.pathname : `#${next}`);
+    if (next !== mode) window.history.pushState(null, "", addressOf(next, chosen));
     setMode(next);
     setStarted(true);
   }
 
+  function choose(next: Language) {
+    window.history.replaceState(null, "", addressOf(mode, next));
+    setChosen(next);
+  }
+
   useEffect(() => {
     const follow = () => {
-      setMode(modeInAddress());
+      const address = readAddress();
+      setMode(address.mode);
+      if (hasLanguages(address.mode)) setChosen(address.language);
       setStarted(false);
     };
     follow();
@@ -84,7 +103,7 @@ export default function Rehearsal() {
       return <p className={`mt-8 flex max-w-3xl items-center gap-3 ${card}`}><Icon name="spinner" className="text-brand" />Checking live practice…</p>;
     }
     // A conversation that is already open in this tab can always be resumed.
-    const resumes = !quick && sessionStorage.getItem(SUPPORT_KEY) !== null;
+    const resumes = !quick && sessionStorage.getItem(supportKey(language)) !== null;
     if (!started && !resumes) {
       if (!available.live) return <LimitNotice limit={available.limit ?? {}} onPreview={onPreview} />;
       if (quick && !available.samples) return null; // The note above explains why.
@@ -98,7 +117,7 @@ export default function Rehearsal() {
       );
     }
     return (
-      <Live key={quick ? language : section} language={quick ? language : HINDI} samples={quick ? available.samples : 0} onPreview={onPreview} />
+      <Live key={`${section}-${language}`} language={language} samples={quick ? available.samples : 0} onPreview={onPreview} />
     );
   }
 
@@ -138,11 +157,11 @@ export default function Rehearsal() {
             </>
           ) : (
             <>
-              <Title title={scenario.title} eyebrow={mode === "quick" ? (
+              <Title title={scenario.title} eyebrow={hasLanguages(mode) ? (
                 <div className="relative flex flex-wrap items-center gap-x-2 gap-y-2">
                   <span>Customer support /</span>
-                  <Select label="Quick-Test language" value={language} onChange={setLanguage}
-                    options={(available?.languages ?? [HINDI]).map((code) => ({ value: code, label: code === HINDI ? "Hindi + Hinglish" : languages[code].label }))} />
+                  <Select label={mode === "quick" ? "Quick-Test language" : "Conversation language"} value={language} onChange={choose}
+                    options={languageOptions(offered)} />
                 </div>
               ) : "Customer support / Hindi + Hinglish"}>Help a customer whose delivery was due yesterday.</Title>
               {mode === "preview" ? <Preview /> : practice(mode)}
