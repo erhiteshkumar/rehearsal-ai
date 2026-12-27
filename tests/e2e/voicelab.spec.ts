@@ -49,6 +49,7 @@ async function open(page: Page, json: unknown = lab) {
 }
 
 async function listen(page: Page) {
+  await expect(page.getByRole("button", { name: "Play both voices" })).toBeEnabled();
   for (const player of await page.locator("audio").all()) {
     await player.evaluate((audio: HTMLAudioElement) => audio.play());
   }
@@ -113,9 +114,43 @@ test("keeps names hidden after a vote until the mood pairs are done", async ({ p
   await listen(page);
   await page.getByRole("button", { name: "I prefer Voice B" }).click();
   const blind = page.getByRole("region", { name: "Blind comparison" });
-  await expect(blind.getByText("Your choice")).toBeVisible();
+  await expect(blind).toContainText("Pair 2 of 3");
   await expect(blind.getByText("Voice names appear after 2 more mood pairs.")).toBeVisible();
   await expect(blind).not.toContainText(/Flash|Beta/);
+  // This listener used the players, so nothing plays by itself.
+  await expect(page.getByRole("button", { name: "Play both voices" })).toBeEnabled();
+  expect(await page.locator("audio").evaluateAll((all) => all.every((audio) => (audio as HTMLAudioElement).paused))).toBe(true);
+});
+
+test("plays both voices in turn, so each vote takes one tap", async ({ page }) => {
+  const pairs = ["one", "two", "three"].map((id) => ({ ...line, id, round: "mood", intent: "Frustrated", vote: null as unknown }));
+  const view = (done: number) => ({ ...lab, votes_until_reveal: 3 - done, rounds: [], pairs: pairs.map((pair, index) =>
+    (index < done ? { ...pair, vote: { choice: "a", a: done === 3 ? "Beta" : null, b: done === 3 ? "Flash" : null } } : pair)) });
+  const sent: string[] = [];
+  await page.route("**/api/voicelab/votes", (route) => {
+    sent.push(route.request().postDataJSON().pair);
+    return route.fulfill({ json: view(sent.length) });
+  });
+  await open(page, view(0));
+  await page.evaluate(() => {
+    const log: string[] = ((window as any).played = []);
+    document.addEventListener("play", (event) => log.push((event.target as HTMLElement).getAttribute("aria-label")!.slice(6, 7)), true);
+  });
+  const blind = page.getByRole("region", { name: "Blind comparison" });
+  const vote = page.getByRole("button", { name: "Voice A", exact: true });
+  await page.getByRole("button", { name: "Play both voices" }).click();
+  await vote.click(); // Waits until both have been heard.
+  await expect(blind).toContainText("Pair 2 of 3");
+  await expect(blind.getByRole("heading", { level: 2 })).toBeFocused();
+  await expect(vote).toBeDisabled();
+  await vote.click();
+  await expect(blind).toContainText("Pair 3 of 3");
+  await vote.click();
+  // The names are out, so stay and show them.
+  await expect(blind.getByRole("heading", { name: "Voice A was Beta" })).toBeVisible();
+  await expect(blind).toContainText("Pair 3 of 3");
+  expect(sent).toEqual(["one", "two", "three"]);
+  expect(await page.evaluate(() => (window as any).played.join(""))).toBe("ABABAB");
 });
 
 test("opens from a shared link", async ({ page }) => {
