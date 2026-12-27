@@ -10,6 +10,7 @@ from pathlib import Path
 
 import httpx
 import pytest
+from evaluation_engine.fidelity import Detail, compare
 from sarvam_adapters.speech import FLASH, SpeechModel
 from test_turns import Browser, sarvam  # noqa: F401  (isolates the database)
 
@@ -220,7 +221,7 @@ def test_bad_requests(visitor):
 
 def test_empty_before_any_recording(lab):
     data = Browser().request("GET", "/api/voicelab").json()
-    assert data == {"votes_until_reveal": 0, "rounds": [], "pairs": []}
+    assert data == {"language": "hi-IN", "languages": [], "votes_until_reveal": 0, "rounds": [], "pairs": []}
 
 
 def test_mood_round_uses_each_voices_own_controls(lab):
@@ -254,3 +255,56 @@ def test_rounds_keep_separate_votes_and_only_mood_allows_neither(lab):
     assert votes == [{"Flash": 0, "Beta": 0, "Tie": 1}, {"Flash": 0, "Beta": 0, "Tie": 0, "Neither": 1}]
     page = browser.request("GET", "/api/voicelab").text
     assert TAG not in page and SECRET not in page
+
+
+MORE = json.loads(runner.MORE_CASES.read_text())
+TAMIL = [case for case in MORE if case["language"] == "ta-IN"]
+
+
+def test_each_language_is_recorded_and_checked_in_that_language(lab):
+    fake, heard = Fake(), []
+
+    def watch(request):
+        if request.url.path == "/speech-to-text":
+            heard.append(b"ta-IN" in request.content)
+        return fake(request)
+
+    record(lab, watch, TAMIL[:1])
+    assert [sent["language_code"] for sent in fake.spoken] == ["ta-IN"] * 2
+    assert heard == [True, True]
+
+
+def test_languages_keep_their_own_votes_and_reveal(lab):
+    cases = [MOOD, *TAMIL]
+    attempts = record(lab, Fake(), cases)
+    for language in ("hi-IN", "ta-IN"):
+        runner.publish(runner.summarise(cases, attempts, language), (SECRET, SPEAKER, TAG), lab / "raw", lab / "public")
+    browser = Browser()
+
+    def view(language):
+        return browser.request("GET", f"/api/voicelab?language={language}").json()
+
+    def vote(pair):
+        return browser.request("POST", "/api/voicelab/votes", json={"pair": pair, "choice": "a"}).json()
+
+    assert view("hi-IN")["languages"] == ["hi-IN", "ta-IN"]
+    assert [pair["id"] for pair in view("ta-IN")["pairs"]] == [case["id"] for case in TAMIL]
+    assert view("fr-FR") == view("hi-IN") == browser.request("GET", "/api/voicelab").json()
+
+    assert vote(MOOD["id"])["votes_until_reveal"] == 0
+    assert view("ta-IN")["votes_until_reveal"] == 4 and view("ta-IN")["rounds"][0]["votes"] is None
+    for case in TAMIL:
+        page = vote(case["id"])
+        assert page["language"] == "ta-IN"
+    assert sum(page["rounds"][0]["votes"].values()) == 4
+    assert sum(view("hi-IN")["rounds"][0]["votes"].values()) == 1
+
+
+def test_new_lines_have_unique_ids_and_find_their_own_details():
+    ids = [case["id"] for case in [*ALL, *MORE]]
+    assert len(ids) == len(set(ids))
+    for case in MORE:
+        found = compare(case["text"], case["text"], [Detail(d["value"], tuple(d["accept"])) for d in case["details"]])
+        assert not found.changed and found.word_edits == 0
+        if case["language"] != "en-IN":  # Vowel signs must not split a word in two.
+            assert found.words <= len(case["text"].split())

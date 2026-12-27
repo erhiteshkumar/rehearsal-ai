@@ -18,7 +18,7 @@ Rehearsal AI lets a support agent practise a difficult Hindi/Hinglish call with 
 2. Watch Rohan, the customer, move from frustrated to neutral to relieved. The page shows the probabilities behind each change and the time taken by each stage.
 3. Choose **See coaching report** for a score, the replies that earned it, a suggested reply and a next exercise.
 4. Open **Resume interview** and choose **Use the sample resume**. See how a made-up resume matches a job, then start one of three interview stages.
-5. Open **VoiceLab**, listen to six short pairs and choose the voice that fits the mood better. The voice names appear after the sixth.
+5. Open **VoiceLab**, choose a language, listen to the short pairs and pick the voice that fits the mood better. The voice names appear after the mood pairs: six in Hindi and Hinglish, four in each other language.
 
 Choose **Live conversation** to reply in your own words by voice or text. The demo has a fixed number of live attempts. If they run out, the **Scripted preview**, the sample resume match and VoiceLab still work.
 
@@ -55,7 +55,7 @@ Practising that exchange takes a partner who can react to the agent’s words. A
 
 **Track: Beta Testers (Early Access).** VoiceLab compares Bulbul Flash with an unreleased voice, which is only ever labelled “Beta”. On the live site, the customer in the Judge Quick-Test and Live conversation uses the Beta voice too, so the learner can hear his mood. If Beta fails, Bulbul Flash speaks instead and the page says so. Interviews use Bulbul Flash.
 
-**What works today:** one customer-support scenario in Hindi and Hinglish, and resume-based job interviews in English, both by voice or text with a coaching report, plus the VoiceLab comparison. The Judge Quick-Test runs the same support call in seven more languages: English, Tamil, Telugu, Bengali, Gujarati, Kannada and Punjabi. Interviews in Hindi, and choosing a language in Live conversation, are next steps.
+**What works today:** one customer-support scenario in Hindi and Hinglish, and resume-based job interviews in English, both by voice or text with a coaching report, plus the VoiceLab comparison in eight languages. The Judge Quick-Test runs the same support call in seven more languages: English, Tamil, Telugu, Bengali, Gujarati, Kannada and Punjabi. Interviews in Hindi, and choosing a language in Live conversation, are next steps.
 
 ### Resume interview
 
@@ -116,9 +116,11 @@ The first version uses [16 synthetic lines](benchmarks/datasets/voicelab.json) w
 
 This is an early sign that Beta conveys frustration better, not proof. Only 3 of the 10 listeners finished the round, fewer than the 6 we wanted, and 4 of the 8 leans towards Beta rest on a single vote. The two relieved lines went the other way, with 4 votes for Flash and 2 for Beta from three listeners, too few to pick a winner. On the ordinary lines, two listeners gave 6 ties, 4 votes for Flash and 2 for Beta, after the voice names had been shown.
 
-The runner prints its plan without making requests. Set `VOICELAB_BETA_MODEL`, `VOICELAB_BETA_MOODS` and `VOICELAB_SPEAKER` privately, then add `--run`. A full run makes up to 64 billable requests. Finished clips are kept, so running it again only fills gaps. Clips and raw results stay in ignored folders.
+**Seven more languages, 27 December 2026:** English, Tamil, Telugu, Bengali, Gujarati, Kannada and Punjabi each have [four mood lines](benchmarks/datasets/voicelab-languages.json), three frustrated and one relieved. All 56 clips were made without a failed request, and Saaras heard both details correctly in every language for both voices. Each language keeps its own votes and results, separate from the Hindi votes above. Native speakers have not yet reviewed the Indian-language wording, and there are no listener results yet.
 
-**Sharing:** add `#voicelab` to the address to open the blind test directly. Copy `benchmarks/cache/voicelab/` to the server first, because Git ignores it. Compose mounts that folder read-only, and [docker-compose.https.yml](docker-compose.https.yml) adds HTTPS for a public domain. Live turns stay off unless you set a budget.
+The runner prints its plan without making requests. Set `VOICELAB_BETA_MODEL`, `VOICELAB_BETA_MOODS` and `VOICELAB_SPEAKER` privately, then add `--run`. A full run makes up to 176 billable requests. Add `--languages ta-IN` to record only some languages. Finished clips are kept, so running it again only fills gaps. Clips and raw results stay in ignored folders.
+
+**Sharing:** add `#voicelab` to the address to open the blind test directly, or `#voicelab/ta-IN` to open it in Tamil. Copy `benchmarks/cache/voicelab/` to the server first, because Git ignores it. Compose mounts that folder read-only, and [docker-compose.https.yml](docker-compose.https.yml) adds HTTPS for a public domain. Live turns stay off unless you set a budget.
 
 ## Getting started
 

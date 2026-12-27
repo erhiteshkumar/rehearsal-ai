@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useState } from "react";
 import languages from "../../../../../scenarios/customer-support/languages/delayed-order.json";
 import scenario from "../../../../../scenarios/customer-support/delayed-order.json";
 import logo from "../../app/icon.svg";
@@ -10,7 +10,7 @@ import Live, { HINDI, LimitNotice, SUPPORT_KEY, TURNS_URL, type Language } from 
 import Preview from "./Preview";
 import Select from "./Select";
 import VoiceLab from "./VoiceLab";
-import { card, Icon, primary, secondary } from "./ui";
+import { card, Icon, primary, secondary, Title } from "./ui";
 
 const MODES = ["preview", "quick", "live", "interview", "voicelab"] as const;
 type Mode = (typeof MODES)[number];
@@ -19,7 +19,7 @@ type Availability = { live: boolean; samples: number; languages?: Language[]; li
 const UNAVAILABLE: Availability = { live: false, samples: 0 };
 
 /** The open section is kept in the address, such as `/#live`, so Back, Forward, refresh and shared links work. */
-const modeInAddress = () => MODES.find((id) => id === window.location.hash.slice(1)) ?? "preview";
+const modeInAddress = () => MODES.find((id) => id === window.location.hash.slice(1).split("/")[0]) ?? "preview";
 
 export default function Rehearsal() {
   const [mode, setMode] = useState<Mode>("preview");
@@ -130,10 +130,7 @@ export default function Rehearsal() {
         )}
         <section className="pt-8 sm:pt-10">
           {mode === "voicelab" ? (
-            <>
-              <Title eyebrow="Voice comparison / Hindi + Hinglish" title="VoiceLab">Hear the same line in two hidden voices, then find out which was which.</Title>
-              <VoiceLab />
-            </>
+            <VoiceLab />
           ) : mode === "interview" ? (
             <>
               <Title eyebrow="Job interview / English" title="Resume interview">Add your resume and a job you want, then practise the interview out loud.</Title>
@@ -153,16 +150,6 @@ export default function Rehearsal() {
           )}
         </section>
       </main>
-    </>
-  );
-}
-
-function Title({ eyebrow, title, children }: { eyebrow: ReactNode; title: string; children: string }) {
-  return (
-    <>
-      <div className="text-sm font-semibold text-brand">{eyebrow}</div>
-      <h1 className="mt-2 font-display text-3xl font-bold tracking-tight sm:text-4xl">{title}</h1>
-      <p className="mt-2 text-muted">{children}</p>
     </>
   );
 }

@@ -1,8 +1,11 @@
 import { useEffect, useRef, useState } from "react";
+import languages from "../../../../../scenarios/customer-support/languages/delayed-order.json";
 import scenario from "../../../../../scenarios/customer-support/delayed-order.json";
+import { HINDI, type Language } from "./Live";
 import { MoodBadge } from "./Mood";
+import Select from "./Select";
 import VoiceResults, { type Round } from "./VoiceResults";
-import { card, ErrorMessage, Icon, primary, secondary } from "./ui";
+import { card, ErrorMessage, Icon, primary, secondary, Title } from "./ui";
 
 const URL_BASE = "/api/voicelab";
 const SIDES = ["a", "b"] as const;
@@ -10,10 +13,42 @@ const SIDES = ["a", "b"] as const;
 type Side = (typeof SIDES)[number];
 type Ballot = { choice: Side | "tie" | "neither"; a: string | null; b: string | null };
 type Pair = { id: string; round: "plain" | "mood"; intent: string; text: string; vote: Ballot | null };
-type Lab = { votes_until_reveal: number; rounds: Round[]; pairs: Pair[] };
+type Lab = { language: Language; languages: Language[]; votes_until_reveal: number; rounds: Round[]; pairs: Pair[] };
+
+/** A shared link can name the language, such as `/#voicelab/ta-IN`. */
+const languageInAddress = () => (window.location.hash.split("/")[1] || HINDI) as Language;
 
 /** Compare two saved voices without knowing which is which. Never uses live credits. */
 export default function VoiceLab() {
+  const [language, setLanguage] = useState(languageInAddress);
+  const [available, setAvailable] = useState<Language[]>([]);
+
+  useEffect(() => {
+    const follow = () => setLanguage(languageInAddress());
+    window.addEventListener("popstate", follow);
+    return () => window.removeEventListener("popstate", follow);
+  }, []);
+
+  function choose(next: Language) {
+    window.history.replaceState(null, "", next === HINDI ? "#voicelab" : `#voicelab/${next}`);
+    setLanguage(next);
+  }
+
+  return (
+    <>
+      <Title title="VoiceLab" eyebrow={available.length > 1 ? (
+        <div className="relative flex flex-wrap items-center gap-x-2 gap-y-2">
+          <span>Voice comparison /</span>
+          <Select label="VoiceLab language" value={available.includes(language) ? language : available[0]} onChange={choose}
+            options={available.map((code) => ({ value: code, label: code === HINDI ? "Hindi + Hinglish" : languages[code].label }))} />
+        </div>
+      ) : "Voice comparison / Hindi + Hinglish"}>Hear the same line in two hidden voices, then find out which was which.</Title>
+      <Comparison key={language} language={language} onLanguages={setAvailable} />
+    </>
+  );
+}
+
+function Comparison({ language, onLanguages }: { language: Language; onLanguages: (languages: Language[]) => void }) {
   const [lab, setLab] = useState<Lab | null>(null);
   const [index, setIndex] = useState(0);
   const [error, setError] = useState("");
@@ -22,10 +57,11 @@ export default function VoiceLab() {
   useEffect(() => {
     const controller = new AbortController();
     setError("");
-    fetch(URL_BASE, { signal: controller.signal, cache: "no-store" })
+    fetch(`${URL_BASE}?language=${encodeURIComponent(language)}`, { signal: controller.signal, cache: "no-store" })
       .then((response) => (response.ok ? response.json() : Promise.reject()))
       .then((data: Lab) => {
         setLab(data);
+        onLanguages(data.languages);
         setIndex(Math.max(data.pairs.findIndex((pair) => !pair.vote), 0));
       })
       .catch(() => { if (!controller.signal.aborted) setError("VoiceLab could not be loaded."); });
@@ -52,15 +88,15 @@ export default function VoiceLab() {
   const pair = pairs[index];
   return (
     <div className="mt-6 space-y-8">
-      <BlindTest key={pair.id} pair={pair} number={index + 1} total={pairs.length} left={left} onVote={setLab}
+      <BlindTest key={pair.id} language={lab.language} pair={pair} number={index + 1} total={pairs.length} left={left} onVote={setLab}
         onNext={() => setIndex((index + 1) % pairs.length)} />
       {!left && <YourChoices pairs={pairs.filter((item) => item.round === "mood")} />}
-      <VoiceResults rounds={rounds} />
+      <VoiceResults rounds={rounds} language={lab.language} />
     </div>
   );
 }
 
-type TestProps = { pair: Pair; number: number; total: number; left: number; onVote: (lab: Lab) => void; onNext: () => void };
+type TestProps = { language: Language; pair: Pair; number: number; total: number; left: number; onVote: (lab: Lab) => void; onNext: () => void };
 
 /** Shown once the mood round is finished, because the names stay hidden until then. */
 function YourChoices({ pairs }: { pairs: Pair[] }) {
@@ -76,7 +112,7 @@ function YourChoices({ pairs }: { pairs: Pair[] }) {
   );
 }
 
-function BlindTest({ pair, number, total, left, onVote, onNext }: TestProps) {
+function BlindTest({ language, pair, number, total, left, onVote, onNext }: TestProps) {
   const [clips, setClips] = useState<Record<Side, string> | null>(null);
   const [heard, setHeard] = useState<Record<Side, boolean>>({ a: false, b: false });
   const [sending, setSending] = useState(false);
@@ -138,7 +174,7 @@ function BlindTest({ pair, number, total, left, onVote, onNext }: TestProps) {
       </div>
       <div className={`mt-4 ${card}`}>
         <p>Meant to sound <MoodBadge names={scenario.playbook.moods} mood={pair.intent} /></p>
-        <p lang="hi" className="mt-3 text-xl leading-relaxed break-words">{pair.text}</p>
+        <p lang={language} className="mt-3 text-xl leading-relaxed break-words">{pair.text}</p>
       </div>
       {error && <ErrorMessage>{error}</ErrorMessage>}
       {error && !clips && (

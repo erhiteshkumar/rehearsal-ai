@@ -5,7 +5,7 @@ import unicodedata
 from collections.abc import Hashable, Sequence
 from dataclasses import dataclass
 
-DEVANAGARI = "\u0900-\u097f"
+INDIC = "\u0900-\u0d7f"  # Python's \w leaves out vowel signs, which would split words apart.
 
 
 @dataclass(frozen=True)
@@ -32,7 +32,7 @@ def compare(text: str, transcript: str, details: Sequence[Detail] = ()) -> Fidel
     kept, changed = [], []
     for number, detail in enumerate(details):
         forms = sorted({_normalise(form) for form in (detail.value, *detail.accept)}, key=len, reverse=True)
-        pattern = re.compile(rf"(?<![\w{DEVANAGARI}])(?:{'|'.join(map(re.escape, forms))})(?![\w{DEVANAGARI}])")
+        pattern = re.compile(rf"(?<![\w{INDIC}])(?:{'|'.join(map(re.escape, forms))})(?![\w{INDIC}])")
         expected = pattern.sub(f"detail{number}", expected)
         heard, found = pattern.subn(f"detail{number}", heard)
         (kept if found else changed).append(detail.value)
@@ -53,8 +53,9 @@ def edits(expected: Sequence[Hashable], heard: Sequence[Hashable]) -> int:
 
 
 def _normalise(text: str) -> str:
-    """Drop punctuation, case and optional Hindi spelling marks, which do not change what was said."""
-    text = unicodedata.normalize("NFKD", text).casefold().replace("\u093c", "").replace("\u0901", "\u0902")
-    text = re.sub(r"(?<=\d),(?=\d)", "", text)
-    text = re.sub(rf"[^\w{DEVANAGARI}₹%:]|[।॥]", " ", text)
+    """Drop punctuation, case and optional spelling marks, which do not change what was said."""
+    text = unicodedata.normalize("NFKD", text).casefold().replace("\u0901", "\u0902")
+    text = re.sub(r"[\u093c\u0a3c\u200c\u200d]|(?<=\d),(?=\d)", "", text)
+    text = re.sub(r"n['’]t\b", " not", re.sub(r"['’]ve\b", " have", text))  # Saaras writes these out in full.
+    text = re.sub(rf"[^\w{INDIC}₹%:]|[।॥]", " ", text)
     return " ".join(re.sub(r":(?!\d)", " ", text).split())

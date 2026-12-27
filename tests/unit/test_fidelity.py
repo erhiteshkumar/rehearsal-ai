@@ -49,3 +49,7 @@ def test_every_line_matches_itself_and_its_accepted_forms(case):
 def test_lines_are_safe_to_send():
     assert len({case["id"] for case in CASES}) == len(CASES) == 16
     assert all(len(case["text"]) <= 500 and not set("<>[]") & set(case["text"]) for case in CASES)
+
+
+def test_english_short_forms_are_not_changes():
+    assert compare("I've paid, and it hasn't come!", "I have paid and it has not come.").word_edits == 0

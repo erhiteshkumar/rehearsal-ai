@@ -23,6 +23,7 @@ from sarvam_adapters.turn import transcribe
 
 ROOT = Path(__file__).resolve().parents[2]
 CASES = ROOT / "benchmarks/datasets/voicelab.json"
+MORE_CASES = ROOT / "benchmarks/datasets/voicelab-languages.json"  # One mood round for each other language.
 RAW = ROOT / "benchmarks/results/voicelab"
 PUBLIC = ROOT / "benchmarks/cache/voicelab"
 LANGUAGE = "hi-IN"
@@ -47,15 +48,16 @@ def record(cases, voices, speaker, key, client, raw=RAW):
                 continue
             clip_path = raw / f"{case['id']}-{label.lower()}.wav"
             attempt = saved
+            language = case.get("language", LANGUAGE)
             try:
                 if not attempt:
                     attempt = {"case": case["id"], "voice": label, "ok": False, "made": date.today().isoformat()}
                     attempts.append(attempt)
                     clip = synthesize(case["text"], key, client=client, speaker=speaker,
-                                      language_code=LANGUAGE, mood=case["intent"], models=(model,))
+                                      language_code=language, mood=case["intent"], models=(model,))
                     clip_path.write_bytes(clip.audio)
                     attempt |= {"ok": True, "elapsed_ms": clip.elapsed_ms, "request_id": clip.request_id}
-                attempt["transcript"] = transcribe(clip_path.read_bytes(), key, client=client)
+                attempt["transcript"] = transcribe(clip_path.read_bytes(), key, client=client, language_code=language)
                 failures = 0
                 print(f"{case['id']} · {label}: done")
             except SarvamError as error:
@@ -77,10 +79,11 @@ def plan(cases, attempts):
     return len(speech), sum(not saved.get(key) for _, key in wanted), sum(len(case["text"]) for case in speech)
 
 
-def summarise(cases, attempts):
-    """Score each round separately, because the settings differ. Skip rounds without results."""
+def summarise(cases, attempts, language=LANGUAGE):
+    """Score each round of one language separately, because the settings differ. Skip rounds without results."""
+    cases = [case for case in cases if case.get("language", LANGUAGE) == language]
     rounds = [_score(name, [case for case in cases if case["round"] == name], attempts) for name in ROUNDS]
-    return {"language": LANGUAGE, "rounds": [found for found in rounds if found["voices"]]}
+    return {"language": language, "rounds": [found for found in rounds if found["voices"]]}
 
 
 def _score(name, cases, attempts):
@@ -148,7 +151,8 @@ def publish(report, secrets, raw=RAW, public=PUBLIC):
         for label in case["results"]:
             name = f"{case['id']}-{label.lower()}.wav"
             (clips / name).write_bytes(level((raw / name).read_bytes()))
-    (public / "report.json").write_text(text)
+    name = "report.json" if report["language"] == LANGUAGE else f"report-{report['language']}.json"
+    (public / name).write_text(text)
 
 
 def main() -> None:
@@ -156,6 +160,7 @@ def main() -> None:
     parser.add_argument("--run", action="store_true", help="Make the missing billable requests.")
     parser.add_argument("--rescore", action="store_true", help="Score saved results again, without any requests.")
     parser.add_argument("--only", nargs="+", metavar="ID", help="Record only these lines.")
+    parser.add_argument("--languages", nargs="+", metavar="CODE", help="Use only these languages, such as ta-IN.")
     args = parser.parse_args()
     load_dotenv(ROOT / ".env.local")
     beta, speaker = os.getenv("VOICELAB_BETA_MODEL"), os.getenv("VOICELAB_SPEAKER")
@@ -165,8 +170,13 @@ def main() -> None:
     model = SpeechModel(id=beta, max_chars=500, timeout=90)
     voices = {"plain": {"Flash": FLASH, "Beta": model},
               "mood": {"Flash": replace(FLASH, temperature=MOST_EXPRESSIVE), "Beta": replace(model, mood_prefixes=moods)}}
-    cases = json.loads(CASES.read_text())
-    chosen = [case for case in cases if not args.only or case["id"] in args.only]
+    cases = [*json.loads(CASES.read_text()), *json.loads(MORE_CASES.read_text())]
+    languages = list(dict.fromkeys(case.get("language", LANGUAGE) for case in cases))
+    if unknown := set(args.languages or ()) - set(languages):
+        raise SystemExit(f"No lines for {', '.join(sorted(unknown))}. Choose from {', '.join(languages)}.")
+    languages = args.languages or languages
+    chosen = [case for case in cases if case.get("language", LANGUAGE) in languages
+              and (not args.only or case["id"] in args.only)]
     path = RAW / "attempts.json"
     attempts = json.loads(path.read_text()) if path.exists() else []
     if args.run:
@@ -176,9 +186,11 @@ def main() -> None:
         speech, checks, letters = plan(chosen, attempts)
         print(f"At most {speech} speech requests ({letters} characters) and {checks} Saaras requests. Add --run to start.")
         return
-    report = summarise(cases, attempts)
-    publish(report, (beta, speaker, *moods.values()))
-    print(json.dumps({found["id"]: found["voices"] for found in report["rounds"]}, indent=1))
+    for language in languages:
+        report = summarise(cases, attempts, language)
+        if report["rounds"]:
+            publish(report, (beta, speaker, *moods.values()))
+            print(language, json.dumps({found["id"]: found["voices"] for found in report["rounds"]}, indent=1))
 
 
 if __name__ == "__main__":

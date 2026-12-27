@@ -14,6 +14,10 @@ from app.routes.turns import COOKIE, Owner
 
 router = APIRouter(prefix="/voicelab")
 DEFAULT_DIR = Path(__file__).resolve().parents[4] / "benchmarks/cache/voicelab"
+HINDI = "hi-IN"
+# In menu order. Hindi keeps the first file name, and every other language has its own report.
+REPORTS = {HINDI: "report.json"} | {
+    code: f"report-{code}.json" for code in ("en-IN", "ta-IN", "te-IN", "bn-IN", "gu-IN", "kn-IN", "pa-IN")}
 VOTES_PER_HOUR = 600  # For one API peer.
 
 Label = Literal["Flash", "Beta"]
@@ -83,6 +87,8 @@ class RoundResults(Round):
 
 
 class VoiceLab(BaseModel):
+    language: str
+    languages: list[str]  # Those with recordings.
     votes_until_reveal: int
     rounds: list[RoundResults]
     pairs: list[Pair]
@@ -97,22 +103,32 @@ def folder() -> Path:
     return Path(os.getenv("VOICELAB_DIR") or DEFAULT_DIR)
 
 
-def load() -> Report | None:
-    try:
-        return Report.model_validate_json((folder() / "report.json").read_text())
-    except FileNotFoundError:
-        return None
-    except (OSError, ValidationError):
-        raise HTTPException(500, "The VoiceLab report is invalid.") from None
+def load() -> dict[str, Report]:
+    """The report for each recorded language."""
+    found = {}
+    for language, name in REPORTS.items():
+        try:
+            found[language] = Report.model_validate_json((folder() / name).read_text())
+        except FileNotFoundError:
+            continue
+        except (OSError, ValidationError):
+            raise HTTPException(500, "The VoiceLab report is invalid.") from None
+    return found
 
 
 def _clip(case: str, label: Label) -> Path:
     return folder() / "clips" / f"{case}-{label.lower()}.wav"
 
 
-def _pairs(report: Report | None) -> dict[str, tuple[Round, Case]]:
+def _pairs(report: Report) -> dict[str, tuple[Round, Case]]:
     return {case.id: (found, case) for found in report.rounds for case in found.cases
-            if all(_clip(case.id, label).is_file() for label in ("Flash", "Beta"))} if report else {}
+            if all(_clip(case.id, label).is_file() for label in ("Flash", "Beta"))}
+
+
+def _find(pair: str) -> tuple[str, Round] | None:
+    """The language and round of a pair. IDs are unique across languages."""
+    return next(((language, pairs[pair][0]) for language, report in load().items()
+                 if pair in (pairs := _pairs(report))), None)
 
 
 def _sides(owner: str, pair: str) -> dict[Side, Label]:
@@ -137,10 +153,13 @@ def _votes(found: Round, counts: list[tuple[str, Choice, int]]) -> dict[Choice, 
 
 
 @router.get("")
-def voicelab(owner: Owner) -> VoiceLab:
-    """Hide names and totals until this browser finishes the mood round, so every vote there is blind."""
-    report = load()
-    pairs = _pairs(report)
+def voicelab(owner: Owner, language: str = HINDI) -> VoiceLab:
+    """Hide a language's names and totals until this browser finishes its mood round, so every vote there is blind."""
+    reports = {code: report for code, report in load().items() if _pairs(report)}
+    if language not in reports:
+        language = next(iter(reports), HINDI)
+    report = reports.get(language)
+    pairs = _pairs(report) if report else {}
     with sessions.transaction() as (db, _):
         mine = dict(db.execute("SELECT pair, choice FROM votes WHERE owner=?", (owner.owner,)).fetchall())
         counts = db.execute("SELECT pair, choice, count(*) FROM votes GROUP BY pair, choice").fetchall()
@@ -154,6 +173,7 @@ def voicelab(owner: Owner) -> VoiceLab:
         return Ballot(choice=choice, **({} if left else sides))
 
     return VoiceLab(
+        language=language, languages=list(reports),
         votes_until_reveal=left,
         rounds=[RoundResults(**found.model_dump(), votes=None if left else _votes(found, counts))
                 for found in report.rounds] if report else [],
@@ -165,7 +185,7 @@ def voicelab(owner: Owner) -> VoiceLab:
 
 @router.get("/clips/{pair}/{side}", dependencies=[Depends(returning)])
 def clip(pair: str, side: Side, owner: Owner) -> Response:
-    if pair not in _pairs(load()):
+    if not _find(pair):
         raise HTTPException(404, "Clip not found.")
     # Send only the bytes: no file name, size or date that could give the voice away.
     return Response(_clip(pair, _sides(owner.owner, pair)[side]).read_bytes(), media_type="audio/wav",
@@ -175,10 +195,11 @@ def clip(pair: str, side: Side, owner: Owner) -> Response:
 @router.post("/votes", dependencies=[Depends(returning)])
 def vote(body: Vote, owner: Owner) -> VoiceLab:
     """Record one vote per browser and pair, then return the updated page."""
-    pairs = _pairs(load())
-    if body.pair not in pairs:
+    found = _find(body.pair)
+    if not found:
         raise HTTPException(404, "Pair not found.")
-    if body.choice == "neither" and pairs[body.pair][0].id != "mood":
+    language, round_ = found
+    if body.choice == "neither" and round_.id != "mood":
         raise HTTPException(422, "That answer is only for the mood round.")
     sides = _sides(owner.owner, body.pair)
     choice = sides[body.choice] if body.choice in sides else body.choice.capitalize()
@@ -189,4 +210,4 @@ def vote(body: Vote, owner: Owner) -> VoiceLab:
         added = db.execute("INSERT OR IGNORE INTO votes VALUES (?,?,?)", (owner.owner, body.pair, choice))
         if added.rowcount:
             db.execute("INSERT INTO events VALUES (?,?,?,'vote')", (now, owner.owner, owner.peer))
-    return voicelab(owner)
+    return voicelab(owner, language)

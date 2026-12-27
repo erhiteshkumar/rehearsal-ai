@@ -56,3 +56,13 @@ export function ScoreRing({ score }: { score: number }) {
     </div>
   );
 }
+
+export function Title({ eyebrow, title, children }: { eyebrow: ReactNode; title: string; children: string }) {
+  return (
+    <>
+      <div className="text-sm font-semibold text-brand">{eyebrow}</div>
+      <h1 className="mt-2 font-display text-3xl font-bold tracking-tight sm:text-4xl">{title}</h1>
+      <p className="mt-2 text-muted">{children}</p>
+    </>
+  );
+}

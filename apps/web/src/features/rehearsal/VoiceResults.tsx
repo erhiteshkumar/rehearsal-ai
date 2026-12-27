@@ -20,12 +20,12 @@ const ROWS: [string, (voice: Voice) => string][] = [
 ];
 
 /** What Saaras heard in each saved clip, plus the votes so far. */
-export default function VoiceResults({ rounds }: { rounds: Round[] }) {
+export default function VoiceResults({ rounds, language }: { rounds: Round[]; language: string }) {
   return (
     <section aria-label="Results">
       <h2 className="font-display text-2xl font-semibold">Results</h2>
       <p className="mt-1 text-muted">Saaras wrote down what it heard in every clip. We compared that with the original line.</p>
-      <div className="mt-6 space-y-10">{rounds.map((round) => <RoundResults key={round.id} round={round} />)}</div>
+      <div className="mt-6 space-y-10">{rounds.map((round) => <RoundResults key={round.id} round={round} language={language} />)}</div>
       <p className="mt-4 text-sm text-muted">One speaker and one clip per line. A difference can come from the voice or from Saaras, so listen before
         blaming the voice. This small test does not prove one voice is better.</p>
     </section>
@@ -38,7 +38,7 @@ const ABOUT = {
 };
 const CHOICES: Record<string, string> = { Tie: "No preference", Neither: "Neither did" };
 
-function RoundResults({ round }: { round: Round }) {
+function RoundResults({ round, language }: { round: Round; language: string }) {
   const { votes } = round;
   const [title, about] = ABOUT[round.id];
   const total = Object.values(votes ?? {}).reduce((sum, count) => sum + count, 0);
@@ -85,14 +85,14 @@ function RoundResults({ round }: { round: Round }) {
           {round.cases.map((item) => (
             <li key={item.id} className="border-t border-line pt-4">
               <p className="text-sm text-muted">Original line</p>
-              <p lang="hi" className="break-words">{item.text}</p>
+              <p lang={language} className="break-words">{item.text}</p>
               <dl className="mt-3 space-y-3">
                 {round.voices.map(({ label }) => {
                   const result = item.results[label];
                   return (
                     <div key={label} className="rounded-lg bg-well px-4 py-3">
                       <dt className="text-sm font-semibold">{label}</dt>
-                      <dd lang="hi" className="break-words">{result ? result.transcript : "No clip"}</dd>
+                      <dd lang={language} className="break-words">{result ? result.transcript : "No clip"}</dd>
                       {result?.changed.length ? (
                         <dd className="mt-1 flex items-start gap-2 text-sm font-medium text-frustrated">
                           <Icon name="alert" />Not heard as written: {result.changed.join(", ")}

@@ -25,6 +25,8 @@ const cases = (ids: string[]) => ids.map((id) => ({ ...line, id, details: ["RH-2
   Flash: { transcript: "मेरा order ID RH-2084 है।", changed: ["RH-2048"] }, Beta: { transcript: line.text, changed: [] } } }));
 const voices = [{ ...voice, label: "Flash", details_kept: 1, word_error: 0.125 }, { ...voice, label: "Beta", details_kept: 2, word_error: 0 }];
 const lab = {
+  language: "hi-IN",
+  languages: ["hi-IN"],
   votes_until_reveal: 0,
   rounds: [
     { id: "plain", made: "2026-12-25", voices, cases: cases(["one", "two"]), votes: { Flash: 3, Beta: 4, Tie: 1 } },
@@ -40,7 +42,7 @@ const voted = (id: string, vote: unknown) => ({ ...lab, pairs: lab.pairs.map((pa
 
 async function open(page: Page, json: unknown = lab) {
   await page.route("**/api/scenarios/delayed-order/turns", (route) => route.fulfill({ json: { available: false, samples: 0 } }));
-  await page.route("**/api/voicelab", (route) => route.fulfill({ json }));
+  await page.route("**/api/voicelab?*", (route) => route.fulfill({ json }));
   await page.route("**/api/voicelab/clips/**", (route) => route.fulfill({ body: wav(), contentType: "audio/wav" }));
   await page.goto("/");
   await page.getByRole("button", { name: "VoiceLab" }).click();
@@ -123,6 +125,37 @@ test("opens from a shared link", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "VoiceLab", exact: true })).toBeVisible();
 });
 
+test("lets a listener choose a language, share it and vote in it", async ({ page }) => {
+  const tamil = { ...lab, language: "ta-IN", rounds: [], pairs: [{ ...line, id: "ta-refund", text: "போதும்!", round: "mood", intent: "Frustrated", vote: null }] };
+  const pick = (view: object) => ({ ...view, languages: ["hi-IN", "ta-IN"] });
+  const sent: unknown[] = [];
+  await open(page);
+  await page.route("**/api/voicelab?*", (route) => route.fulfill({ json: pick(route.request().url().includes("ta-IN") ? tamil : lab) }));
+  await page.route("**/api/voicelab/votes", (route) => {
+    sent.push(route.request().postDataJSON());
+    return route.fulfill({ json: pick({ ...tamil, pairs: [{ ...tamil.pairs[0], vote: { a: "Beta", b: "Flash", choice: "a" } }] }) });
+  });
+  await page.reload();
+  const menu = page.getByRole("combobox", { name: "VoiceLab language" });
+  const blind = page.getByRole("region", { name: "Blind comparison" });
+  await expect(blind).toContainText("Pair 1 of 3");
+  await menu.click();
+  await page.getByRole("option", { name: "Tamil" }).click();
+  await expect(blind).toContainText("போதும்!");
+  await expect(page).toHaveURL(/#voicelab\/ta-IN$/);
+  await page.reload();
+  await expect(menu).toHaveText("Tamil");
+  await expect(page.locator("audio")).toHaveCount(2);
+  await listen(page);
+  await page.getByRole("button", { name: "Voice A", exact: true }).click();
+  await expect(blind.getByRole("heading", { name: "Voice A was Beta" })).toBeVisible();
+  expect(sent).toEqual([{ pair: "ta-refund", choice: "a" }]);
+  await menu.click();
+  await page.getByRole("option", { name: "Hindi + Hinglish" }).click();
+  await expect(blind).toContainText("Pair 1 of 3");
+  await expect(page).toHaveURL(/#voicelab$/);
+});
+
 test("shows measured results with changed details", async ({ page }) => {
   await open(page);
   const results = page.getByRole("region", { name: "Default settings" });
@@ -133,10 +166,10 @@ test("shows measured results with changed details", async ({ page }) => {
 });
 
 test("explains missing recordings and a failed load", async ({ page }) => {
-  await open(page, { rounds: [], pairs: [] });
+  await open(page, { ...lab, languages: [], rounds: [], pairs: [] });
   await expect(page.getByText("No recordings yet")).toBeVisible();
-  await page.unroute("**/api/voicelab");
-  await page.route("**/api/voicelab", (route) => route.fulfill({ status: 500, json: { detail: "x" } }));
+  await page.unroute("**/api/voicelab?*");
+  await page.route("**/api/voicelab?*", (route) => route.fulfill({ status: 500, json: { detail: "x" } }));
   await page.getByRole("button", { name: "Scripted preview" }).click();
   await page.getByRole("button", { name: "VoiceLab" }).click();
   await expect(page.getByRole("main").getByRole("alert")).toContainText("VoiceLab could not be loaded.");
