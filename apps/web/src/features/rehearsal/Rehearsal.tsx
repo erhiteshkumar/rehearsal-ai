@@ -25,6 +25,9 @@ function readAddress() {
     language: LANGUAGES.find((id) => id === code) ?? HINDI,
   };
 }
+/** Languages with a Quick-Test but no conversation yet. */
+const QUICK_ONLY: Language[] = ["ml-IN", "od-IN", "mr-IN"];
+const CONVERSATIONS = LANGUAGES.filter((code) => !QUICK_ONLY.includes(code));
 const hasLanguages = (mode: Mode) => mode === "quick" || mode === "live";
 const addressOf = (mode: Mode, language: Language) =>
   mode === "preview" ? window.location.pathname : `#${mode}${hasLanguages(mode) && language !== HINDI ? `/${language}` : ""}`;
@@ -36,14 +39,15 @@ export default function Rehearsal() {
   const [available, setAvailable] = useState<Availability | null>(null);
 
   // The Quick-Test needs recordings in the language. A conversation does not.
-  const offered = mode === "quick" ? available?.languages ?? [HINDI] : LANGUAGES;
-  const language = offered.includes(chosen) ? chosen : HINDI;
+  const offeredIn = (section: Mode) => (section === "quick" ? available?.languages ?? [HINDI] : CONVERSATIONS);
+  const languageIn = (section: Mode) => (offeredIn(section).includes(chosen) ? chosen : HINDI);
+  const language = languageIn(mode);
 
   // Only a click starts paid replies. A refresh, a link or the Back button must not.
   const [started, setStarted] = useState(false);
 
   function open(next: Mode) {
-    if (next !== mode) window.history.pushState(null, "", addressOf(next, chosen));
+    if (next !== mode) window.history.pushState(null, "", addressOf(next, languageIn(next)));
     setMode(next);
     setStarted(true);
   }
@@ -161,7 +165,7 @@ export default function Rehearsal() {
                 <div className="relative flex flex-wrap items-center gap-x-2 gap-y-2">
                   <span>Customer support /</span>
                   <Select label={mode === "quick" ? "Quick-Test language" : "Conversation language"} value={language} onChange={choose}
-                    options={languageOptions(offered)} />
+                    options={languageOptions(offeredIn(mode))} />
                 </div>
               ) : "Customer support / Hindi + Hinglish"}>Help a customer whose delivery was due yesterday.</Title>
               {mode === "preview" ? <Preview /> : practice(mode)}

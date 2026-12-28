@@ -17,7 +17,8 @@ FOLDER = ROOT / "scenarios/customer-support/samples"
 LANGUAGES = json.loads((ROOT / "scenarios/customer-support/languages/delayed-order.json").read_text())
 SPEAKERS = {"en-IN": "simran_en_customer", "ta-IN": "nila_ta_customer",
             "te-IN": "bindu_te_customer", "bn-IN": "roopa_bn_conversational",
-            "gu-IN": "pooja_gu_customer", "kn-IN": "spoorthi_kn_customer", "pa-IN": "harpreet_pa_narration"}
+            "gu-IN": "pooja_gu_customer", "kn-IN": "spoorthi_kn_customer", "pa-IN": "harpreet_pa_narration",
+            "ml-IN": "anagha_ml_companion", "od-IN": "ipsita_or_customer", "mr-IN": "ishita_mr_conversational"}
 
 # The scenario's sample replies, with each language in its own script for synthesis.
 HINDI = (

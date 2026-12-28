@@ -33,7 +33,8 @@ logger = logging.getLogger(__name__)
 INTERVIEWER = "zarina_en_conversation"
 CUSTOMERS = {HINDI: "shubh_hi_customer", "en-IN": "deven_en_conversation", "ta-IN": "arun_ta_customer",
              "te-IN": "srinath_te_customer", "bn-IN": "arnab_bn_conversation",
-             "gu-IN": "bhavik_gu_conversation", "kn-IN": "darshan_kn_customer", "pa-IN": "anand_pa_customer"}
+             "gu-IN": "bhavik_gu_conversation", "kn-IN": "darshan_kn_customer", "pa-IN": "anand_pa_customer",
+             "ml-IN": "sreejith_ml_customer", "od-IN": "ashis_or_customer", "mr-IN": "nilesh_mr_conversation"}
 COOKIE = "rehearsal_client"
 REPORT = TypeAdapter(Report)
 OPENINGS: dict[tuple[str, str], SpeechClip] = {}  # Openings that are the same for everyone, so they are paid for once.

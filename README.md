@@ -9,9 +9,9 @@
 
 An entry for the [Sarvam AI Year-End Hackathon](https://www.sarvam.ai/year-end-hackathon), **Beta Testers (Early Access)** track.
 
-- **Support calls:** practise a difficult call with an AI customer whose mood reacts to what you say, then get a coaching report. Runs in Hindi and Hinglish, English, Tamil, Telugu, Bengali, Gujarati, Kannada and Punjabi.
+- **Support calls:** practise a difficult call with an AI customer whose mood reacts to what you say, then get a coaching report. Runs in Hindi and Hinglish, English, Tamil, Telugu, Bengali, Gujarati, Kannada and Punjabi. Judge Quick-Test also runs in Malayalam, Odia and Marathi.
 - **Resume interviews:** upload a resume, see how it matches a job, and practise the interview in English.
-- **VoiceLab:** a blind listening test that compares two AI voices reading the same lines, in the same eight languages.
+- **VoiceLab:** a blind listening test that compares two AI voices reading the same lines, in the same eight languages as Live conversation.
 
 ![A finished Quick-Test: the customer has moved from frustrated to relieved after two replies](.github/images/conversation.png)
 
@@ -146,12 +146,12 @@ VoiceLab compares Bulbul Flash with an unreleased voice, which is only ever labe
 
 ## Results
 
-These are small, early tests from 25 to 27 December 2026, not benchmarks.
+These are small, early tests from 25 to 28 December 2026, not benchmarks.
 
 | Test | What happened |
 | --- | --- |
 | Quick-Test on the live site, in Hindi | The customer reached relieved. With Bulbul Flash, the two spoken replies took 1.6 and 1.3 seconds and the report 0.4 seconds. The order ID and the 5:00 deadline were transcribed correctly. |
-| Quick-Test in seven more languages | One full run in each reached relieved, with the order ID and deadline transcribed correctly. |
+| Quick-Test in ten more languages | One full run in each reached relieved, with the order ID and deadline transcribed correctly. Odia passed on its second run, after its sample apology was made clearer. |
 | Resume interview, with a made-up resume | The match took 0.9 seconds, each of two replies 1.9 seconds and the report 0.8 seconds. |
 | VoiceLab accuracy, 88 clips | No failed requests. Saaras heard every checked amount, date and ID correctly in both voices. |
 | VoiceLab listeners, in Hindi | On frustrated lines, 8 of 10 listeners leaned towards Beta, 1 towards Flash and 1 neither way. |
@@ -181,7 +181,7 @@ With the Beta voice, the server spent 1.2 and 1.3 seconds on the two Hindi Quick
 - There is one support scenario, and interviews are in English only.
 - The 60% cut-off has not been calibrated against human scores. The job match is a practice estimate, not a hiring decision.
 - Coaching assesses what was said. It cannot judge pronunciation or how the learner felt.
-- Native speakers have not yet reviewed the wording in the seven added languages.
+- Native speakers have not yet reviewed the wording in the ten added languages.
 - Accuracy, typical speed and cost still need proper benchmarking.
 
 ## Getting started

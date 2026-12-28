@@ -6,9 +6,9 @@ from contracts.scenario import ID_END, ORDER_ID, RUPEE_NUMBER, Scenario, fact_to
 from sarvam_adapters.translate import SarvamError
 
 # Match the supported numeric formats even when speech uses a currency suffix.
-_UNIT = (r"(?:INR|Rs\.?|rupees?|रुपये|रुपए|रुपया|रूपये|रुपयों|रु\.?"
+_UNIT = (r"(?:INR|Rs\.?|rupees?|रुपय[\u0900-\u097f]*|रुपए|रूपये|रु\.?"
          r"|ரூபா[\u0b80-\u0bff]*|రూపాయ[\u0c00-\u0c7f]*|টাকা[\u0980-\u09ff]*"
-         r"|રૂપિય[\u0a80-\u0aff]*|ರೂಪಾಯ[\u0c80-\u0cff]*|ਰੁਪ[\u0a00-\u0a7f]*)")
+         r"|રૂપિય[\u0a80-\u0aff]*|ರೂಪಾಯ[\u0c80-\u0cff]*|ਰੁਪ[\u0a00-\u0a7f]*|രൂപ[\u0d00-\u0d7f]*|ଟଙ୍କା[\u0b00-\u0b7f]*)")
 _AMOUNT = re.compile(
     rf"(?:₹|(?<!\w){_UNIT})\s*(?P<prefix>{RUPEE_NUMBER})"
     rf"|(?<![\w.,-])(?P<suffix>{RUPEE_NUMBER})\s*{_UNIT}(?!\w)", re.I,

@@ -705,7 +705,7 @@ def test_the_total_limit_has_no_reset_time(browser, monkeypatch):
     assert (status["available"], status["retry_after"], status["used_up"]) == (False, None, True)
 
 
-@pytest.mark.parametrize("language", ["en-IN", "ta-IN", "te-IN", "bn-IN", "gu-IN", "kn-IN", "pa-IN"])
+@pytest.mark.parametrize("language", ["en-IN", "ta-IN", "te-IN", "bn-IN", "gu-IN", "kn-IN", "pa-IN", "ml-IN", "od-IN", "mr-IN"])
 def test_the_quick_test_runs_in_every_language(beta, browser, sarvam, language):
     scenario = support_scenarios()[language]
     started = browser.request("POST", "/api/sessions", json={"language": language}).json()
@@ -715,7 +715,7 @@ def test_the_quick_test_runs_in_every_language(beta, browser, sarvam, language):
     data = speak(browser, recording()).json()
     assert (data["text"], data["language"]) == (scenario.turns[1].speech, language)
     rules = sarvam.requests["/v2/chat/completions"]["messages"][0]["content"]
-    assert scenario.playbook.dialogue_rules[2] in rules and "Devanagari" not in rules
+    assert scenario.playbook.dialogue_rules[2] in rules and "Write Hindi words" not in rules
     spoken = sarvam.requests["/text-to-speech"]
     assert (spoken["language_code"], spoken["speaker"], spoken["model"]) == (language, "secret-speaker", "secret-model")
     # Flash needs a speaker of the language to back it up.
@@ -733,6 +733,7 @@ def test_unknown_languages_are_refused(browser):
 @pytest.mark.parametrize("answer", [
     "RH-2048-এর কী হল?", "RH-2048க்கு என்ன ஆச்சு?", "என்னோட 1,499 ரூபாய்க்கு என்ன ஆச்சு?", "నా ₹1,499కి ఏమైంది?", "আমার 1,499 টাকার order!",
     "મારા 1,499 રૂપિયાનું શું?", "ನನ್ನ 1,499 ರೂಪಾಯಿಗೆ ಏನಾಯ್ತು?", "ਮੇਰੇ 1,499 ਰੁਪਏ ਦਾ ਕੀ?",
+    "എന്റെ 1,499 രൂപയ്ക്ക് എന്ത് പറ്റി?", "ମୋର 1,499 ଟଙ୍କାର କଣ ହେଲା?", "माझ्या 1,499 रुपयांचं काय झालं?",
 ])
 def test_word_endings_do_not_hide_correct_facts(browser, sarvam, answer):
     sarvam.answer = answer
@@ -740,7 +741,8 @@ def test_word_endings_do_not_hide_correct_facts(browser, sarvam, answer):
 
 
 @pytest.mark.parametrize("answer", ["RH-2049-এর কী হল?", "1,599 ரூபாய்க்கு என்ன ஆச்சு?", "నా ₹1,599కి ఏమైంది?", "আমার 1,599 টাকার order!",
-                                    "મારા 1,599 રૂપિયાનું શું?", "ನನ್ನ 1,599 ರೂಪಾಯಿಗೆ ಏನಾಯ್ತು?", "ਮੇਰੇ 1,599 ਰੁਪਏ ਦਾ ਕੀ?"])
+                                    "મારા 1,599 રૂપિયાનું શું?", "ನನ್ನ 1,599 ರೂಪಾಯಿಗೆ ಏನಾಯ್ತು?", "ਮੇਰੇ 1,599 ਰੁਪਏ ਦਾ ਕੀ?",
+                                    "എന്റെ 1,599 രൂപയ്ക്ക് എന്ത് പറ്റി?", "ମୋର 1,599 ଟଙ୍କାର କଣ ହେଲା?", "माझ्या 1,599 रुपयांचं काय झालं?"])
 def test_wrong_facts_are_refused_in_every_language(browser, sarvam, answer):
     sarvam.answer = answer
     assert browser.post(body()).status_code == 502

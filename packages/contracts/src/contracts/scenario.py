@@ -22,7 +22,8 @@ ORDER_ID = re.compile(r"(?<![\w-])[A-Za-z]+-\d+" + ID_END)
 SCRIPTS = {"hi-IN": ("Hindi", "Devanagari", "\u0900", "\u097f"), "bn-IN": ("Bengali", "Bengali", "\u0980", "\u09ff"),
            "ta-IN": ("Tamil", "Tamil", "\u0b80", "\u0bff"), "te-IN": ("Telugu", "Telugu", "\u0c00", "\u0c7f"),
            "gu-IN": ("Gujarati", "Gujarati", "\u0a80", "\u0aff"), "kn-IN": ("Kannada", "Kannada", "\u0c80", "\u0cff"),
-           "pa-IN": ("Punjabi", "Gurmukhi", "\u0a00", "\u0a7f")}
+           "pa-IN": ("Punjabi", "Gurmukhi", "\u0a00", "\u0a7f"), "ml-IN": ("Malayalam", "Malayalam", "\u0d00", "\u0d7f"),
+           "od-IN": ("Odia", "Odia", "\u0b00", "\u0b7f"), "mr-IN": ("Marathi", "Devanagari", "\u0900", "\u097f")}
 
 
 def uses_script(language: str, text: str) -> bool:

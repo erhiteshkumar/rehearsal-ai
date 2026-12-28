@@ -96,5 +96,47 @@
       "Sorry, ਤੁਹਾਨੂੰ wait ਕਰਨੀ ਪਈ। ਕੀ ਤੁਸੀਂ order ID share ਕਰ ਸਕਦੇ ਹੋ?",
       "RH-2048 ਮਿਲ ਗਿਆ। ਮੈਂ courier ਨਾਲ check ਕਰਕੇ ਅੱਜ ਸ਼ਾਮ 5 ਵਜੇ ਤੱਕ ਤੁਹਾਨੂੰ update ਦੇਵਾਂਗਾ।"
     ]
+  },
+  "ml-IN": {
+    "label": "Malayalam",
+    "greeting": "നമസ്കാരം, ഞാൻ നിങ്ങളെ എങ്ങനെ സഹായിക്കണം?",
+    "writing_rule": "Speak everyday Malayalam, as people do on the phone. Write Malayalam words in Malayalam script and common English words in Latin script. Plain text only, no brackets or tags.",
+    "lines": [
+      "ഇതെന്താ തമാശയാണോ? എന്റെ ₹1,499 ന്റെ order ഇതുവരെ വന്നിട്ടില്ല! Delivery ഇന്നലെ ആവേണ്ടതായിരുന്നു, ആരും ഒന്നും പറഞ്ഞതുമില്ല!",
+      "Order ID RH-2048 ആണ്. ഇനി ഞാൻ എന്ത് ചെയ്യണം?",
+      "ശരി, thank you. 5 മണി വരെ ഞാൻ update ന് wait ചെയ്യാം."
+    ],
+    "replies": [
+      "Sorry, നിങ്ങൾക്ക് wait ചെയ്യേണ്ടി വന്നു. നിങ്ങളുടെ order ID ഒന്ന് പറയാമോ?",
+      "RH-2048 കിട്ടി. ഞാൻ courier നോട് check ചെയ്ത് ഇന്ന് വൈകുന്നേരം 5 മണിക്കുള്ളിൽ നിങ്ങൾക്ക് update തരാം."
+    ]
+  },
+  "od-IN": {
+    "label": "Odia",
+    "greeting": "ନମସ୍କାର, ମୁଁ ଆପଣଙ୍କୁ କିପରି ସାହାଯ୍ୟ କରିପାରିବି?",
+    "writing_rule": "Speak everyday Odia, as people do on the phone. Write Odia words in Odia script and common English words in Latin script. Plain text only, no brackets or tags.",
+    "lines": [
+      "ଏ କି ମଜା? ମୋର ₹1,499 ର order ଏପର୍ଯ୍ୟନ୍ତ ଆସିନି! Delivery କାଲି ହେବାର ଥିଲା, ଆଉ କେହି କିଛି କହିଲେ ବି ନାହିଁ!",
+      "Order ID ହେଉଛି RH-2048। ଏବେ ମୋତେ କ'ଣ କରିବାକୁ ପଡ଼ିବ?",
+      "ଠିକ୍ ଅଛି, thank you। ମୁଁ 5ଟା ପର୍ଯ୍ୟନ୍ତ update ପାଇଁ wait କରିବି।"
+    ],
+    "replies": [
+      "ଆପଣଙ୍କୁ ଅପେକ୍ଷା କରିବାକୁ ପଡ଼ିଲା, ସେଥିପାଇଁ ମୁଁ ବହୁତ ଦୁଃଖିତ। ଦୟାକରି ଆପଣଙ୍କ order ID କହିବେ କି?",
+      "RH-2048 ମିଳିଗଲା। ମୁଁ courier ସହ check କରି ଆଜି ସନ୍ଧ୍ୟା 5ଟା ସୁଦ୍ଧା ଆପଣଙ୍କୁ update ଦେବି।"
+    ]
+  },
+  "mr-IN": {
+    "label": "Marathi",
+    "greeting": "नमस्कार, मी तुम्हाला कशी मदत करू?",
+    "writing_rule": "Speak everyday Marathi, as people do on the phone. Write Marathi words in Devanagari script and common English words in Latin script. Plain text only, no brackets or tags.",
+    "lines": [
+      "ही काय मस्करी आहे? माझी ₹1,499 ची order अजून आलेली नाही! Delivery काल व्हायला हवी होती, आणि कोणी काही सांगितलंही नाही!",
+      "Order ID RH-2048 आहे. आता मला काय करावं लागेल?",
+      "ठीक आहे, thank you. मी 5 वाजेपर्यंत update ची वाट बघतो."
+    ],
+    "replies": [
+      "Sorry, तुम्हाला wait करावं लागलं. तुमचा order ID सांगता का?",
+      "RH-2048 मिळाली. मी courier कडे check करून आज संध्याकाळी 5 वाजेपर्यंत तुम्हाला update देते."
+    ]
   }
 }
