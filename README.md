@@ -39,12 +39,12 @@ Practising that takes a partner who reacts to the agent’s words. The partner�
 
 ## Architecture
 
-Teal parts run on our server. Orange parts are Sarvam AI models, reached only from the server.
+Teal parts run on our server. Orange parts are Sarvam AI models, reached only from the server. The dashed box is Token Factory.
 
 ```mermaid
 flowchart TB
     accTitle: Rehearsal AI architecture
-    accDescr: The browser talks to a Next.js app, which forwards requests to FastAPI. FastAPI runs conversations, coaching reports, resume interviews and VoiceLab. The first three call Sarvam AI models.
+    accDescr: The browser talks to a Next.js app, which forwards requests to FastAPI. FastAPI runs conversations, coaching reports, resume interviews and VoiceLab. The first three call Sarvam AI models. Prism and Sarvam 105B run on Token Factory.
 
     browser["<b>Browser</b><br/>voice, text, resume, votes"]
 
@@ -52,17 +52,20 @@ flowchart TB
         web["<b>Next.js web app</b><br/>pages and API proxy"]
         api["<b>FastAPI</b><br/>checks input, sessions and spending limits"]
         db[("<b>SQLite</b><br/>sessions, budget, votes")]
-        turn["<b>Conversation</b><br/>mood rules, fact checks"]
+        turn["<b>Conversation</b><br/>calls in 11 languages,<br/>interviews in English"]
         coach["<b>Coaching report</b><br/>score, quotes, better reply"]
         interview["<b>Resume interview</b><br/>details, job match, stages"]
-        lab["<b>VoiceLab</b><br/>blind pairs of saved clips"]
+        lab["<b>VoiceLab</b><br/>blind pairs of saved clips<br/>in 8 languages"]
     end
 
     subgraph sarvam[" "]
         saaras["<b>Saaras</b><br/>speech to text"]
-        bulbul["<b>Bulbul Flash or Beta</b><br/>text to speech"]
-        prism["<b>Prism</b><br/>yes/no probabilities"]
-        llm["<b>Sarvam 105B</b><br/>dialogue and rewrites"]
+        subgraph factory[" "]
+            prism["<b>Prism</b><br/>yes/no probabilities"]
+            llm["<b>Sarvam 105B</b><br/>dialogue and rewrites"]
+            name["<b>Token Factory</b>"]
+        end
+        bulbul["<b>Beta voice</b> for support calls<br/><b>Bulbul Flash</b> for interviews<br/>and as backup"]
         doc["<b>Document AI</b><br/>reads the resume"]
     end
 
@@ -78,8 +81,11 @@ flowchart TB
     coach --> prism & llm
     interview --> prism & llm & doc
 
+    %% The name sits below its models, where no arrow crosses it.
+    prism & llm ~~~ name
+
     %% Keeps the bottom corner clear of GitHub's zoom buttons.
-    doc ~~~ space["&nbsp;<br/>&nbsp;<br/>&nbsp;<br/>&nbsp;<br/>&nbsp;<br/>&nbsp;<br/>&nbsp;<br/>&nbsp;"]
+    name ~~~ space["&nbsp;<br/>&nbsp;<br/>&nbsp;<br/>&nbsp;<br/>&nbsp;<br/>&nbsp;<br/>&nbsp;<br/>&nbsp;"]
 
     classDef ours fill:#ccfbf1,stroke:#0f766e,color:#162e2b
     classDef theirs fill:#ffedd5,stroke:#c2410c,color:#162e2b
@@ -88,8 +94,10 @@ flowchart TB
     class saaras,prism,llm,bulbul,doc theirs
     class browser,db plain
     style space fill:none,stroke:none
+    style name fill:none,stroke:none
     style server fill:transparent,stroke:#0f766e
     style sarvam fill:transparent,stroke:#c2410c
+    style factory fill:transparent,stroke:#c2410c,stroke-dasharray:5 4
 ```
 
 **One reply, step by step**
@@ -98,7 +106,9 @@ flowchart TB
 2. **Prism** gives the probability that the reply acknowledges the problem, offers a next step, is dismissive or breaks the rules.
 3. **Mood rules** in our own code use those probabilities to move the customer’s mood by at most one step.
 4. **Sarvam 105B** writes the customer’s next line from the case facts and the new mood. Facts only the agent should know are never sent to it, and the line is checked against the case facts.
-5. **Bulbul** speaks the line. If the voice fails, the learner still gets the text.
+5. **The Beta voice** speaks the customer’s line, with Bulbul Flash as backup. Interviews use Bulbul Flash. If no voice works, the learner still gets the text.
+
+Prism and Sarvam 105B run on [Token Factory](https://docs.sarvam.ai/api/token-factory), Sarvam’s service for language and decision models. They judge replies, write the customer’s lines and power the coaching and resume match.
 
 The Sarvam key stays on the server. VoiceLab plays saved clips, so visitors’ votes never call Sarvam.
 
