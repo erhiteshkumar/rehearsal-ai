@@ -9,9 +9,9 @@
 
 An entry for the [Sarvam AI Year-End Hackathon](https://www.sarvam.ai/year-end-hackathon), **Beta Testers (Early Access)** track.
 
-- **Support calls:** practise a difficult call with an AI customer whose mood reacts to what you say, then get a coaching report. Runs in Hindi and Hinglish, English, Tamil, Telugu, Bengali, Gujarati, Kannada and Punjabi. Judge Quick-Test also runs in Malayalam, Odia and Marathi.
+- **Support calls:** practise a difficult call with an AI customer whose mood reacts to what you say, then get a coaching report. Runs in Hindi and Hinglish, English, Tamil, Telugu, Bengali, Gujarati, Kannada, Punjabi, Malayalam, Odia and Marathi.
 - **Resume interviews:** upload a resume, see how it matches a job, and practise the interview in English.
-- **VoiceLab:** a blind listening test that compares two AI voices reading the same lines, in the same eight languages as Live conversation.
+- **VoiceLab:** a blind listening test that compares two AI voices reading the same lines, in Hindi and Hinglish, English, Tamil, Telugu, Bengali, Gujarati, Kannada and Punjabi.
 
 ![A finished Quick-Test: the customer has moved from frustrated to relieved after two replies](.github/images/conversation.png)
 

@@ -411,26 +411,6 @@ test("runs the Quick-Test in the chosen language", async ({ page }) => {
   await expect(menu).toHaveText("Tamil");
 });
 
-test("keeps a Quick-Test language that has no live conversation yet", async ({ page }) => {
-  await openLive(page, [{ json: turn() }, { json: turn() }], "Judge Quick-Test");
-  await page.route(TURNS, (route) => route.fulfill({ json: { available: true, samples: 2, languages: ["hi-IN", "ml-IN", "od-IN", "mr-IN"] } }));
-  await page.route("**/samples/*", (route) => route.fulfill({ contentType: "audio/wav", body: wav() }));
-  await page.goto("/#quick/ml-IN");
-  await page.reload();
-  const menu = page.getByRole("combobox", { name: "Quick-Test language" });
-  await expect(menu).toHaveText("Malayalam");
-  await menu.click();
-  await expect(page.getByRole("option")).toHaveText(["Hindi + Hinglish", "Malayalam", "Odia", "Marathi"]);
-  await page.keyboard.press("Escape");
-
-  await page.getByRole("button", { name: "Live conversation" }).click();
-  await expect(page.getByRole("combobox", { name: "Conversation language" })).toHaveText("Hindi + Hinglish");
-  await expect(page).toHaveURL(/#live$/);
-  await page.getByRole("button", { name: "Judge Quick-Test" }).click();
-  await expect(menu).toHaveText("Malayalam");
-  await expect(page).toHaveURL(/#quick\/ml-IN$/);
-});
-
 test("holds a separate live conversation in each language", async ({ page }) => {
   const created: string[] = [];
   const sessions: Record<string, any> = {};
@@ -465,7 +445,7 @@ test("holds a separate live conversation in each language", async ({ page }) => 
 
   // Every language is offered, even without Quick-Test recordings.
   await menu.click();
-  await expect(page.getByRole("option")).toHaveCount(8);
+  await expect(page.getByRole("option")).toHaveCount(11);
   await page.getByRole("option", { name: "Tamil" }).click();
   await expect(log).toContainText("First line ta-IN");
   await expect(log).not.toContainText("Hindi reply");
