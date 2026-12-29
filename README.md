@@ -7,6 +7,8 @@
 
 **[Try the live demo](https://rehearsal.hisabai.in)** · **[Watch the 3-minute video](https://youtu.be/Rp4GjEED464)** · **[Practise an interview](https://rehearsal.hisabai.in/#interview)** · **[Open VoiceLab](https://rehearsal.hisabai.in/#voicelab)**
 
+The video is from 26 December 2026. Most of the languages and the customer’s Beta voice were added later.
+
 An entry for the [Sarvam AI Year-End Hackathon](https://www.sarvam.ai/year-end-hackathon), **Beta Testers (Early Access)** track.
 
 - **Support calls:** practise a difficult call with an AI customer whose mood reacts to what you say, then get a coaching report. Runs in Hindi and Hinglish, English, Tamil, Telugu, Bengali, Gujarati, Kannada, Punjabi, Malayalam, Odia and Marathi.
@@ -164,7 +166,7 @@ These are small, early tests from 25 to 28 December 2026, not benchmarks.
 | Quick-Test in ten more languages | One full run in each reached relieved, with the order ID and deadline transcribed correctly. Odia passed on its second run, after its sample apology was made clearer. |
 | Resume interview, with a made-up resume | The match took 0.9 seconds, each of two replies 1.9 seconds and the report 0.8 seconds. |
 | VoiceLab accuracy, 88 clips | No failed requests. Saaras heard every checked amount, date and ID correctly in both voices. |
-| VoiceLab listeners, in Hindi | On frustrated lines, 8 of 10 listeners leaned towards Beta, 1 towards Flash and 1 neither way. |
+| VoiceLab listeners, in Hindi | On frustrated lines, 8 of 10 listeners by 26 December leaned towards Beta, 1 towards Flash and 1 neither way. |
 
 The listener result is an early sign that Beta conveys frustration better, not proof. Only 3 of the 10 finished the round, and half of the 8 leans rest on a single vote. The relieved lines went the other way, with 4 votes for Flash and 2 for Beta. See the [full VoiceLab method and results](benchmarks/README.md).
 
@@ -216,7 +218,7 @@ A fresh copy runs the scripted preview and the sample resume match without any c
 | `npm run typecheck` | Check TypeScript. |
 | `npm run build` followed by `npm start` | Build the web app and start both services. |
 | `npm run test:e2e` | Exercise the built app in a browser. Run `npx playwright install chromium` and `npm run build` first. |
-| `npm run samples:quick-test` | List the missing Quick-Test replies. Add `-- --run` to record them with Bulbul Flash, one billable request each and up to 16 in total. |
+| `npm run samples:quick-test` | List the missing Quick-Test replies. Add `-- --run` to record them with Bulbul Flash, one billable request each and up to 22 in total. |
 | `npm run smoke:sarvam` | Make one optional billable translation request. Set `SARVAM_API_KEY` in `.env.local` first. |
 | `npm run smoke:sarvam -- --turn` | Make four optional billable requests using Bulbul Flash, Saaras, Prism and 105B. |
 
